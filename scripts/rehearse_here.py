@@ -3,7 +3,7 @@
 It writes into the home of whoever runs it, so it refuses to work anywhere else. Telegram and
 the models are the stand's stand-ins; Hermes, Python and the packages are really downloaded.
 
-Usage: rehearse_here.py <folder for logs and pictures> [Aegia-Setup.exe]
+Usage: rehearse_here.py <folder for logs and pictures> Aegia-Setup.exe|aegia.tar.gz
 """
 
 import asyncio
@@ -81,15 +81,11 @@ def main():
         [sys.executable, "fake_bot_api.py", "--port", str(PORT), "--run-dir", str(folder / "telegram"), "--user-id", "777001"],
         cwd=ROOT / "scripts/stand", stdout=(folder / "fake.log").open("w"), stderr=subprocess.STDOUT,
         env={**clean, "AEGIA_STAND_INSTALL": "1", "AEGIA_STAND_PRICED": "1", "HERMES_HOME": str(folder / "telegram")})
-    archive = folder.parent / "aegia.tar.gz"
-    if WINDOWS:
-        command = [str(Path(sys.argv[2]).resolve())]
-    else:
-        subprocess.run(["bash", str(ROOT / "scripts/pack.sh"), str(archive)], check=True)
-        command = ["sh", str(ROOT / "scripts/install.sh")]
+    given = Path(sys.argv[2]).resolve()
+    command = [str(given)] if WINDOWS else ["sh", str(ROOT / "scripts/install.sh")]
     threading.Thread(target=watch, args=(folder, stop), daemon=True).start()
     started = time.monotonic()
-    env = {**clean, "AEGIA_ARCHIVE": str(archive), "AEGIA_SETUP_TELEGRAM": fake, "AEGIA_SETUP_OPENROUTER": fake + "/llm/v1",
+    env = {**clean, "AEGIA_ARCHIVE": str(given), "AEGIA_SETUP_TELEGRAM": fake, "AEGIA_SETUP_OPENROUTER": fake + "/llm/v1",
            "AEGIA_SETUP_SIGN_IN": fake + "/stand-auth", "AEGIA_SETUP_OPENAI": fake, "AEGIA_SETUP_NOUS": fake, "AEGIA_SETUP_DIRECT": fake + "/direct/v1"}
     install = subprocess.Popen(command, env=env, stdout=log.open("w"), stderr=subprocess.STDOUT)
     try:
