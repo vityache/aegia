@@ -71,7 +71,7 @@ def where_it_stands(folder, home):
     if (home / "plugin-data/aegia/chat").exists():
         import sqlite3
 
-        for path in (home / "plugin-data/aegia/chat").glob("*.db"):
+        for path in (home / "plugin-data/aegia/chat").glob("*.sqlite3"):
             for (table,) in sqlite3.connect(path).execute("select name from sqlite_master where type='table'").fetchall():
                 out += [str(row)[:500] for row in sqlite3.connect(path).execute(f'select * from "{table}"').fetchall()[-12:]]
     (folder / "standing.txt").write_text("\n".join(out), encoding="utf-8")
