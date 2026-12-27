@@ -63,6 +63,8 @@ class ChatAdapter(BasePlatformAdapter):
         self.own_id = AEGIA
         self.journal = Journal()
         self.cards = {}  # what every card on the page is waiting for, by its message number
+        self.dealing = asyncio.Lock()  # a card is seen on the page a moment before it is written down here
+        self._knocks = set()
         self.typing = False
         self.pages = 0
         self.news = asyncio.Condition()
@@ -103,7 +105,10 @@ class ChatAdapter(BasePlatformAdapter):
             return SendResult(success=False, error=type(exc).__name__)
         await self._tell_pages()
         if not self.pages:
-            await self._knock(text or more.get("name") or "")
+            # Beside the message, not before it: a notice takes seconds on some systems.
+            knock = asyncio.create_task(self._knock(text or more.get("name") or ""))
+            self._knocks.add(knock)
+            knock.add_done_callback(self._knocks.discard)
         return SendResult(success=True, message_id=str(ident))
 
     async def _knock(self, text):
@@ -113,7 +118,7 @@ class ChatAdapter(BasePlatformAdapter):
         try:
             process = await asyncio.create_subprocess_exec(
                 *asked[0], env=asked[1], **desktop.QUIET)
-            await asyncio.wait_for(process.wait(), timeout=5)
+            await asyncio.wait_for(process.wait(), timeout=15)
         except (OSError, TimeoutError):
             log.info("The desktop did not take the notice")
 
@@ -166,9 +171,10 @@ class ChatAdapter(BasePlatformAdapter):
     # --- Cards
 
     async def _card(self, text, buttons, waiting, many=False, kind=None):
-        sent = await self._post(text, card={"buttons": buttons, "many": many}, kind=kind)
-        if sent.success:
-            self.cards[int(sent.message_id)] = waiting
+        async with self.dealing:
+            sent = await self._post(text, card={"buttons": buttons, "many": many}, kind=kind)
+            if sent.success:
+                self.cards[int(sent.message_id)] = waiting
         return sent
 
     async def _send_exec_approval_prompt(self, prompt):
@@ -209,7 +215,8 @@ class ChatAdapter(BasePlatformAdapter):
 
     async def press(self, ident, picked):
         """picked: the names of the pressed buttons, several only on a card that allows it."""
-        waiting = self.cards.get(ident)
+        async with self.dealing:
+            waiting = self.cards.get(ident)
         row = await asyncio.to_thread(self.journal.get, ident)
         card = json.loads(row["card"]) if row and row["card"] else None
         labels = {name: label for name, label, _style in card["buttons"]} if card else {}
