@@ -231,11 +231,11 @@ def command(home):
     return [str(python(home, window=True)), "-X", "utf8", "-m", "aegia_plugin.install.keeper"]
 
 
-def _run_list(write):
+def _run_list():
     import winreg
 
-    return winreg.OpenKey(winreg.HKEY_CURRENT_USER, r"Software\Microsoft\Windows\CurrentVersion\Run", 0,
-                          winreg.KEY_SET_VALUE if write else winreg.KEY_READ)
+    # Created when missing: in a new account nothing has asked to start at sign-in yet.
+    return winreg.CreateKeyEx(winreg.HKEY_CURRENT_USER, r"Software\Microsoft\Windows\CurrentVersion\Run", 0, winreg.KEY_SET_VALUE)
 
 
 def register(home):
@@ -250,7 +250,7 @@ def register(home):
     elif WINDOWS:
         import winreg
 
-        with _run_list(True) as key:
+        with _run_list() as key:
             winreg.SetValueEx(key, "Aegia", 0, winreg.REG_SZ, subprocess.list2cmdline(command(home)))
 
 
@@ -262,7 +262,7 @@ def forget():
         import winreg
 
         try:
-            with _run_list(True) as key:
+            with _run_list() as key:
                 winreg.DeleteValue(key, "Aegia")
         except FileNotFoundError:
             pass

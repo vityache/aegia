@@ -15,6 +15,7 @@ from pathlib import Path
 import re
 import secrets
 import time
+import traceback
 from types import SimpleNamespace
 from urllib.parse import urlencode
 from zoneinfo import ZoneInfo
@@ -452,7 +453,9 @@ class Setup:
             homes.finished(self.home)
             self.done = True
         except Exception as exc:
-            log.warning("Setup stopped at %s: %s", step, type(exc).__name__)
+            # Where, but not the words of the failure: they may carry a key.
+            places = " < ".join(f"{Path(frame.filename).name}:{frame.lineno}" for frame in reversed(traceback.extract_tb(exc.__traceback__)[-6:]))
+            log.warning("Setup stopped at %s: %s, %s", step, type(exc).__name__, places)
             self.steps[step] = "failed"
             unit, file = (*exc.args, "", "")[:2] if isinstance(exc, services.NotStarted) else ("", "")
             self.failed = (Trouble("not_started", unit=unit) if unit else Trouble("not_started_file", file=file) if file else exc if isinstance(exc, Trouble)

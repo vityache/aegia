@@ -100,8 +100,9 @@ def _windows(home):
     link.SetArguments("-X utf8 -m aegia_plugin.chat")
     link.SetWorkingDirectory(str(home))
     link.SetIconLocation(str(icon), 0)
+    # 0x8000: made if a new account has no such folder yet.
     for place in (shell.FOLDERID_Programs, shell.FOLDERID_Desktop):
-        link.QueryInterface(pythoncom.IID_IPersistFile).Save(str(Path(shell.SHGetKnownFolderPath(place, 0, None), "Aegia.lnk")), True)
+        link.QueryInterface(pythoncom.IID_IPersistFile).Save(str(Path(shell.SHGetKnownFolderPath(place, 0x8000, None), "Aegia.lnk")), True)
     # The name under which Windows shows her notices.
     with winreg.CreateKey(winreg.HKEY_CURRENT_USER, r"Software\Classes\AppUserModelId\Aegia") as key:
         winreg.SetValueEx(key, "DisplayName", 0, winreg.REG_SZ, "Aegia")
