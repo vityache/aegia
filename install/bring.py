@@ -146,7 +146,8 @@ def main():
         run(uv, "venv", "--quiet", "--python", pins["python"], VENV)
     run(uv, "sync", "--quiet", "--locked", "--no-dev", *(word for extra in pins["extras"] for word in ("--extra", extra)),
         "--python", PYTHON, folder=HERMES)
-    run(uv, "pip", "install", "--quiet", "--python", PYTHON, "--overrides", SOURCE / "requirements/hermes-overrides.txt", SOURCE)
+    # From inside the folder: uv takes a path with a space, as in "John Smith", for two files here.
+    run(uv, "pip", "install", "--quiet", "--python", PYTHON, "--overrides", "requirements/hermes-overrides.txt", ".", folder=SOURCE)
 
 
 def follow():
