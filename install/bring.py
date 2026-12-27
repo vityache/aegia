@@ -122,7 +122,8 @@ def bring_bash():
     packed, fresh = HOME / "git-setup.exe", HOME / "git.new"
     fetch(pin["url"], packed, pin["sha256"])
     shutil.rmtree(fresh, ignore_errors=True)
-    run(packed, f"-o{fresh.name}", "-y")
+    # -gm2: without its own little window, whose Cancel would stop the setup halfway.
+    run(packed, f"-o{fresh.name}", "-y", "-gm2")
     if not (fresh / "bin/bash.exe").exists():
         raise Stop("build")
     os.replace(fresh, folder)
