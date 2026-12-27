@@ -1,0 +1,85 @@
+# Explicit routing: the user named the tool, the model, or both.
+#
+# Threshold 1.0. When someone says which model to use, guessing is not a
+# tolerable outcome — the instruction was unambiguous and obeying it costs
+# the router nothing.
+#
+# Anonymised: real project names, absolute paths and employer vocabulary are
+# replaced. The private golden set holds the originals and never leaves the
+# machine.
+
+subject: router
+track: deterministic
+group: explicit
+threshold: 1.0
+
+cases:
+  - id: aider-named-with-model
+    given: "Через aider на deepseek: в файле docker-compose.dev.yml добавь комментарий. Ветка feature/test, в main не мержи, покажи diff"
+    expect:
+      domain: coding.project
+      executor: aider
+      # Decision 540: a bare family name in the code domain takes the
+      # domain's model of that family.
+      model: deepseek-code
+
+  - id: through-claude
+    given: "сделай через клода"
+    expect:
+      domain: coding.claude_code
+      executor: claude_code
+      model: sonnet
+
+  - id: through-console
+    given: "сделай через консоль"
+    expect:
+      domain: coding.claude_code
+      executor: claude_code
+      model: sonnet
+
+  - id: script-via-claude-code
+    given: "напиши скрипт с помощью клод код"
+    expect:
+      domain: coding.claude_code
+      executor: claude_code
+      model: sonnet
+
+  - id: opus-inside-claude-code
+    given: "вызови opus в claude code с вопросом, как устроен этот модуль"
+    expect:
+      domain: coding.claude_code
+      executor: claude_code
+      model: opus
+
+  - id: through-codex
+    given: "сделай через codex: добавь docstring к функции"
+    expect:
+      domain: coding.codex
+      executor: codex
+
+  - id: through-codex-in-russian
+    given: "через кодекс почини падающий тест"
+    expect:
+      domain: coding.codex
+      executor: codex
+
+  - id: text-with-opus
+    given: "напиши текст опусом"
+    expect:
+      domain: text
+      executor: internal
+      model: opus
+
+  - id: text-with-fable
+    given: "сделай фэйблом"
+    expect:
+      domain: text
+      executor: claude_code
+      model: fable
+
+  - id: vision-with-gemini
+    given: "на gemini разбери этот скриншот"
+    expect:
+      domain: vision
+      executor: aux
+      model: gemini

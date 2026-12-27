@@ -1,0 +1,6 @@
+# Образец активного профиля; сам не устанавливается. Платные вызовы выключены.
+# Для включения владелец явно задаёт provider и model и enabled: true.
+reviewer:
+  enabled: false
+  provider: ''
+  model: ''

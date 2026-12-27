@@ -1,0 +1,189 @@
+# routes.yaml — реестр маршрутов: кто и чем делает задачу каждого вида.
+#
+# Это обезличенная половина реестра — она едет в репозиторий. Вторая
+# половина лежит в ~/.aegia/routes.yaml и содержит то, что опознаёт
+# владельца: имена проектов, абсолютные пути, номера топиков. Файлы
+# сливаются, приватный поверх этого; секция projects здесь пустая
+# намеренно, а не по недосмотру.
+#
+# standard — предложение исполнителя. session — набор для первой просьбы
+# на шлюзе с поддержкой фиксированной политики сессий.
+
+routes:
+  version: 1
+
+  # Куда уходит осмысленная задача, в которой не сработал ни один признак
+  # домена, но исполнитель или модель названы прямо («сделай фэйблом»).
+  # Текст — самый широкий домен и самый дешёвый по последствиям: ошибиться
+  # в его пользу дешевле, чем запустить aider не в том проекте.
+  default_domain: text
+
+  # Проекты владельца: имя, путь, топик. Пустой список — рабочее состояние
+  # публичной половины. Без приватной половины роутер не узнаёт проект по
+  # имени и говорит об этом прямо, а не выдаёт слабый сигнал за отсутствие
+  # признака.
+  projects: []
+
+  domains:
+
+    coding.project:
+      label: код в проекте
+      description: кодинг в уже существующем проекте
+      standard: {executor: aider, model: deepseek-code, backend: openrouter}
+      escalation:
+        when: [архитектурная задача, diff больше 3 файлов, две неудачи aider]
+        to: sonnet          # до sonnet — сам, до opus — только с разрешения
+        ask: true
+      review: on_trigger
+
+    coding.new:
+      label: новый проект
+      description: новый проект с нуля
+      standard: {executor: aider, model: deepseek-code, backend: openrouter}
+      escalation:
+        when: [планирование, написание спецификации]
+        to: opus
+        ask: true
+      review: on_trigger
+
+    coding.claude_code:
+      label: код через Claude Code
+      description: явная просьба сделать через Claude Code CLI
+      # Модель берётся из формулировки (opus/sonnet/fable); sonnet — когда
+      # не названа. Лимит подписки исчерпан → остановиться и спросить.
+      standard: {executor: claude_code, model: sonnet, backend: subscription}
+      review: on_trigger
+
+    coding.codex:
+      label: код через Codex
+      description: явная просьба сделать через Codex CLI
+      # Модель не названа намеренно: её задаёт конфиг самого Codex
+      # (~/.codex/config.toml), и названная здесь разошлась бы с ним при
+      # первой смене. Модель из формулировки передаётся Codex флагом -m.
+      standard: {executor: codex, backend: subscription}
+      review: on_trigger
+
+    presentation:
+      label: презентация
+      description: презентации, черновые и официальные — один домен
+      standard: {executor: internal, model: gemini, backend: direct}
+      # Формат готового файла. Умолчание, а не закон: названный в сообщении
+      # формат («сделай в pdf») выигрывает у реестра. До того как это стало
+      # настройкой, расширение было зашито в заголовке файла идентичности и
+      # в самом скилле — то есть менялось только правкой прозы.
+      # Каталог (`dir`) намеренно не задан здесь: он называет диск владельца
+      # и живёт в приватной половине реестра. Пока его нет, агент один раз
+      # спрашивает и записывает ответ.
+      artifact: {format: pptx}
+      escalation:
+        # Аудитория признаком сложности не считается — это решение владельца.
+        when: [больше 20 слайдов, глубокий анализ и цифры, слова «важная»/«официальная»/«защита»]
+        to: opus
+        ask: true
+      review: on_trigger
+
+    text:
+      label: текст
+      description: написание и обработка текста, все жанры, документация
+      standard: {executor: internal, model: deepseek-pro, backend: openrouter}
+      escalation:
+        when: [важный текст, просьба о качестве]
+        to: opus
+        ask: true
+      review: on_trigger
+
+    email.read:
+      label: чтение почты
+      description: чтение, поиск, суммирование, перемещение, пометка прочитанным
+      standard: {executor: internal, model: deepseek, backend: openrouter}
+      # Удаление писем запрещено навсегда и не отменяется обучением.
+      review: never
+
+    email.write:
+      label: письмо
+      description: черновики и отправка писем
+      standard: {executor: internal, model: deepseek-pro, backend: openrouter}
+      escalation:
+        when: [важное письмо]
+        to: opus
+        ask: true
+      # Отправка необратима: рецензия всегда, подтверждение всегда.
+      review: always
+
+    computer.browser:
+      label: браузер
+      description: веб-задачи через браузер
+      standard: {executor: internal, model: deepseek-pro, backend: openrouter}
+      review: on_trigger
+
+    computer.gui:
+      label: рабочий стол
+      description: не-браузерный GUI, окна, скриншоты, состояние машины
+      standard: {executor: internal, model: gemini, backend: direct}
+      review: on_trigger
+      session:
+        toolsets: [aegia_pilot]
+        skills: [aegia-window-observation]
+
+    vision:
+      label: разбор изображения
+      description: разбор изображений
+      # Локальная модель — фолбэк роли зрения, а не стандарт: она включается,
+      # когда основная не ответила.
+      standard: {executor: aux, model: gemini, backend: direct}
+      review: never
+      session:
+        toolsets: [aegia_pilot]
+        skills: [aegia-local-image]
+      # Существо работы — сами пиксели, а `route_generate` шлёт только строку.
+      # Замерено на двух боевых ходах из двух: картинку разбирала gemini
+      # предразбором, маршрут называл gemini, и мозг спрашивал ту же модель
+      # второй раз — по пересказу описания, вслепую (журнал, 162).
+      substance: attachment
+
+    research.web:
+      label: поиск в вебе
+      description: веб-исследование с источниками
+      # Модели у домена нет намеренно. Работа здесь — найти и прочитать
+      # страницы, а у модели маршрута интернета нет: получив вопрос через
+      # `route_generate`, она отвечала по памяти, и ответ выглядел найденным
+      # (журнал, 237). Модель в объявлении называла бы того, кто работу не
+      # делает. Ищет и читает мозг своими инструментами.
+      standard: {executor: internal}
+      escalation:
+        when: [глубокий анализ]
+        to: gemini
+        ask: true
+      review: never
+      # Существо работы — прочитанные источники, строкой их не передашь.
+      substance: sources
+
+    voice:
+      label: голосовое
+      description: голосовое сообщение — расшифровка, затем обычная классификация
+      standard: {executor: aux, model: gemini-flash, backend: direct}
+      review: never
+      # То же, что у зрения, но замера в этом домене не было ни одного: довод
+      # перенесён по построению — звук строкой не передашь.
+      substance: attachment
+
+    self:
+      label: о себе
+      description: вопросы о собственных возможностях — что уже есть, что встроено, что стоит подключить или поставить
+      # Модели у домена нет намеренно: работа здесь — проверить эту установку
+      # её же командами, а модель маршрута её не видит. Без своего домена вопрос
+      # уходил туда, куда показало слово в нём: «почты через himalaya» — в
+      # почту, и оценку писала почтовая модель по пересказу (журнал, 271).
+      standard: {executor: internal}
+      review: never
+      substance: self
+
+    memory:
+      label: память
+      description: просьба запомнить факт
+      # Маршрута нет намеренно: сообщение идёт в мозг как есть, факт
+      # записывается в память. «Маршрута нет» и «ответа нет» — разные вещи,
+      # и различать их должно быть видно в реестре, а не только в коде.
+      routeless: true
+      standard: {executor: internal}
+      review: never

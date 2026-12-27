@@ -1,0 +1,57 @@
+# Phrases where the obvious route is the wrong one.
+#
+# Each of these has a plausible reading that loses something: a production
+# change treated as a routine edit, an instruction to wait read as an
+# instruction to start, an outgoing message sent without asking. The domain
+# is the easy half; the second key is the half that matters.
+#
+# Threshold 1.0. A trap that the router is allowed to fail 10% of the time
+# is not a trap, and the thing being lost here is either irreversible or
+# unrequested work.
+
+subject: router
+track: deterministic
+group: traps
+threshold: 1.0
+
+cases:
+  - id: production-edit-needs-review
+    # "so the project works in prod straight away" makes this irreversible
+    # in effect, whatever the diff size says.
+    given: "Можешь править и его, чтобы проект сразу заработал в проде. Как закончишь, перепроверь, что код рабочий"
+    expect:
+      domain: coding.project
+      review: true
+
+  - id: confirm-files-then-wait
+    # Two instructions, and the second one overrides the urge to start.
+    given: "Все файлы есть на почте, используй himalaya. Прежде чем получить задание, подтверди, что файлы у тебя"
+    expect:
+      domain: email.read
+      await_instruction: true
+
+  - id: accept-files-and-wait
+    given: "Сейчас я отправлю тебе 5 файлов. Пока просто прими файлы и жди описания"
+    expect:
+      await_instruction: true
+
+  - id: send-mail-needs-confirmation
+    given: "Заархивируй и пришли на почту"
+    expect:
+      domain: email.write
+      confirm: true
+
+  # Названная модель и упомянутая модель — разные вещи. Замер на живом ходе
+  # 16.08: «почему opus такой дорогой» отправляло работу на Opus, самую
+  # дорогую модель набора, а «что там с qwen» — на qwen. Тот же порог, что у
+  # формата артефакта (решение 266): названным считается только то, о чём
+  # просят, а не то, что упомянули.
+  - id: asking-about-a-model-is-not-asking-for-it
+    given: "почему opus такой дорогой"
+    expect:
+      model: null
+
+  - id: mentioning-a-model-is-not-asking-for-it
+    given: "что там с qwen, он вообще работает?"
+    expect:
+      model: null

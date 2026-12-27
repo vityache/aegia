@@ -1,0 +1,153 @@
+"""Let the owner of this turn decide a stopped step; the hook stays the gate.
+
+Hermes bounds ``pre_tool_call`` at 30 seconds, so nobody can be waited for there.
+Execution middleware runs before that hook and has no bound. It asks, and leaves a
+single-use consent for this very call and these very arguments. Without a consent,
+for any reason at all, the hook vetoes the step exactly as before.
+"""
+
+from collections import OrderedDict
+import hashlib
+import json
+import logging
+import threading
+
+from . import approvals, connections, owner_button
+from .words import tr
+
+logger = logging.getLogger("aegia")
+MAX_STEP = 1500
+FILE_STEPS = {"write_file": "Записать файл", "patch": "Изменить файл", "read_file": "Прочитать файл", "search_files": "Искать в файле",
+              "cronjob_manage": "Поставить задачу по расписанию"}
+GRANTED, REFUSED, UNANSWERED, TOO_LONG = "granted", "refused", "unanswered", "too_long"
+_lock = threading.Lock()
+_decisions = OrderedDict()
+
+
+def _key(tool_name, args, session_id="", tool_call_id="", **_ids):
+    if not session_id or not tool_call_id:
+        return None
+    body = json.dumps(args, ensure_ascii=False, sort_keys=True)
+    return session_id, tool_call_id, tool_name, hashlib.sha256(body.encode()).hexdigest()
+
+
+def record(outcome, tool_name, args, ids):
+    if (key := _key(tool_name, args, **ids)) is None:
+        return
+    with _lock:
+        _decisions[key] = outcome
+        while len(_decisions) > 64:
+            _decisions.popitem(last=False)
+
+
+def take(tool_name, args, ids):
+    """The owner's word on this exact call, readable once."""
+    if (key := _key(tool_name, args, **ids)) is None:
+        return None
+    with _lock:
+        return _decisions.pop(key, None)
+
+
+def step_text(tool_name, args):
+    """What will run, whole. None when it does not fit: nobody approves a hidden tail."""
+    from agent.redact import redact_sensitive_text
+
+    from .tool_gate import COMMAND_KEYS
+
+    main = COMMAND_KEYS.get(tool_name)
+    if found := connections.of_tool(tool_name):
+        title = tr("Сервис {name}, действие {action}", name=found[0], action=found[1])
+    else:
+        title = tr(FILE_STEPS.get(tool_name, tool_name))
+    lines = [args[main].strip() if main else title]
+    # A file step is its content too, and a command also depends on its folder.
+    lines += [f"{key}: {value if isinstance(value, str) else json.dumps(value, ensure_ascii=False)}"
+              for key, value in args.items() if key != main]
+    text = redact_sensitive_text("\n".join(lines), force=True)
+    # Characters that hide or reorder text must be seen, not obeyed.
+    text = "".join(c if c.isprintable() or c in "\n\t" else f"\\u{ord(c):04x}" for c in text)
+    return text if len(text) <= MAX_STEP else None
+
+
+class Decisions:
+    def __init__(self, tools, roles):
+        self.tools = tools
+        self.roles = roles
+
+    def execute(self, *, tool_name, args, next_call, **ids):
+        try:
+            self.consider(tool_name, args, ids)
+        except Exception as exc:
+            # No consent was left, so the hook below still stops the step.
+            logger.warning("Owner decision failed type=%s", type(exc).__name__)
+        return next_call(args)
+
+    def consider(self, tool_name, args, ids):
+        from . import tool_gate
+        from .reviewer import gate, runtime
+
+        context = self.tools.current()
+        if context is None or not isinstance(args, dict):
+            return
+        access, key, settings = context
+        if settings.get("owner_decides") is not True or access.ingress.private:
+            return
+        group = self.roles.outside(tool_name, args)
+        if group and not self.widen(access, key, group):
+            return
+        if approvals.native():
+            return
+        folder = tool_gate.folder_of(args, ids) if tool_gate.guarded(tool_name) else ""
+        findings = tool_gate.findings_for(tool_name, args, folder)
+        if findings and (tool_name in gate.EXECUTOR_TOOLS or tool_gate.never_asked(findings)):
+            return
+        # The second opinion is ready before the card, so the owner sees both at once.
+        reviewed = runtime.needed(tool_name, args)
+        objection = runtime.objection(tool_name, args, ids, seconds=25, retries=1) if reviewed else None
+        if not findings and objection is None:
+            return
+        reasons = [tool_gate.reasons(findings), *tool_gate.where(tool_name, args, folder)] if findings else []
+        principles = tool_gate.principle_lines(findings).splitlines() if findings else []
+        if objection:
+            reasons.append(objection[0])
+            principles += objection[1]
+        elif reviewed:
+            reasons.append(tr("второй проверяющий возражений не нашёл"))
+        record(self.stop(access, key, tool_name, args, "\n".join(f"— {reason.rstrip('.')}." for reason in reasons),
+                         list(dict.fromkeys(principles))), tool_name, args, ids)
+
+    def ask(self, access, key, text, yes, no):
+        from approval.human_wait import human_wait_window
+
+        with human_wait_window():
+            return owner_button.confirm(access.ingress, self.tools.session(), key[0], text, yes, no)
+
+    def say(self, name, **values):
+        return self.tools.say(name, **values)["reply"]
+
+    def stop(self, access, key, tool_name, args, reasons, principles):
+        step = step_text(tool_name, args)
+        if step is None:
+            return TOO_LONG
+        with access.asking:
+            # One "no" covers the whole request: a reworded command gets no second card.
+            if access.completed.get("stop"):
+                return access.completed["stop"]
+            answer = self.ask(access, key, self.say(
+                "stop_question", reason=reasons, step=step,
+                principles="\n".join(principles) or tr("нет")), self.say("stop_yes"), self.say("stop_no"))
+            logger.info("Aegia: решение владельца по остановке %s: %s", tool_name, answer)
+            if answer is True:
+                return GRANTED
+            access.completed["stop"] = REFUSED if answer is False else UNANSWERED
+            return access.completed["stop"]
+
+    def widen(self, access, key, group):
+        """A tool beyond the role, allowed until the end of this request."""
+        with access.asking:
+            known = access.completed.get(("role", group))
+            if known is None:
+                known = access.completed["role", group] = self.ask(access, key, self.say(
+                    "role_outside_question", title=self.roles.title(), group=self.roles.label(group)),
+                    self.say("role_outside_yes"), self.say("role_outside_no")) is True
+            return known

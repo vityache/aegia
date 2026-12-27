@@ -1,0 +1,125 @@
+"""The real installer on a real Windows or Mac that will be thrown away afterwards: a machine of GitHub's.
+
+It writes into the home of whoever runs it, so it refuses to work anywhere else. Telegram and
+the models are the stand's stand-ins; Hermes, Python and the packages are really downloaded.
+
+Usage: rehearse_here.py <folder for logs and pictures> [Aegia-Setup.exe]
+"""
+
+import asyncio
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+import threading
+import time
+
+import psutil
+
+import rehearse_install as rehearsal
+
+ROOT, WINDOWS = Path(__file__).resolve().parents[1], sys.platform == "win32"
+PORT = 8799
+
+
+def picture(path):
+    if WINDOWS:
+        from PIL import ImageGrab
+
+        ImageGrab.grab(all_screens=True).save(path)
+    else:
+        subprocess.run(["screencapture", "-x", str(path)], check=False, timeout=20)
+
+
+def watch(folder, stop):
+    """What a person would see, every ten seconds."""
+    started = time.monotonic()
+    while not stop.wait(10):
+        try:
+            picture(folder / f"screen-{time.monotonic() - started:04.0f}.png")
+        except Exception as exc:
+            print("no picture:", type(exc).__name__, exc)
+
+
+def opened():
+    """The address the browser was started with: the installer's window tells it to nobody else."""
+    found = []
+    for process in psutil.process_iter(["cmdline"]):
+        found += [word for word in process.info["cmdline"] or [] if "/?k=" in word]
+    return "\n".join(found)
+
+
+def in_place(home):
+    """Aegia starts at sign-in and is found among the programs."""
+    if WINDOWS:
+        import winreg
+
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, r"Software\Microsoft\Windows\CurrentVersion\Run") as key:
+            assert "aegia_plugin.install.keeper" in winreg.QueryValueEx(key, "Aegia")[0]
+        links = [Path(os.environ["APPDATA"], "Microsoft/Windows/Start Menu/Programs/Aegia.lnk"), Path.home() / "Desktop/Aegia.lnk"]
+        assert all(link.exists() for link in links), links
+        assert (home / "git/bin/bash.exe").exists()
+    else:
+        job = subprocess.run(["launchctl", "print", f"gui/{os.getuid()}/dev.aegia.keeper"], capture_output=True, text=True)
+        assert "state = running" in job.stdout, job.stdout + job.stderr
+        subprocess.run(["plutil", "-lint", Path.home() / "Library/LaunchAgents/dev.aegia.keeper.plist",
+                        Path.home() / "Applications/Aegia.app/Contents/Info.plist"], check=True)
+
+
+def main():
+    if os.environ.get("GITHUB_ACTIONS") != "true":
+        raise SystemExit("This one is only for a computer that is thrown away afterwards.")
+    folder, home = Path(sys.argv[1]).resolve(), Path.home() / ".aegia"
+    (folder / "telegram").mkdir(parents=True)
+    if home.exists():
+        raise SystemExit(f"{home} is already there")
+    rehearsal.make_hermes(Path.home() / ".hermes")
+    fake, log, stop = f"http://127.0.0.1:{PORT}", folder / "install.log", threading.Event()
+    clean = {**os.environ, "PYTHONUTF8": "1"}
+    stand = subprocess.Popen(
+        [sys.executable, "fake_bot_api.py", "--port", str(PORT), "--run-dir", str(folder / "telegram"), "--user-id", "777001"],
+        cwd=ROOT / "scripts/stand", stdout=(folder / "fake.log").open("w"), stderr=subprocess.STDOUT,
+        env={**clean, "AEGIA_STAND_INSTALL": "1", "AEGIA_STAND_PRICED": "1", "HERMES_HOME": str(folder / "telegram")})
+    archive = folder.parent / "aegia.tar.gz"
+    if WINDOWS:
+        command = [str(Path(sys.argv[2]).resolve())]
+    else:
+        subprocess.run(["bash", str(ROOT / "scripts/pack.sh"), str(archive)], check=True)
+        command = ["sh", str(ROOT / "scripts/install.sh")]
+    threading.Thread(target=watch, args=(folder, stop), daemon=True).start()
+    started = time.monotonic()
+    env = {**clean, "AEGIA_ARCHIVE": str(archive), "AEGIA_SETUP_TELEGRAM": fake, "AEGIA_SETUP_OPENROUTER": fake + "/llm/v1",
+           "AEGIA_SETUP_SIGN_IN": fake + "/stand-auth", "AEGIA_SETUP_OPENAI": fake, "AEGIA_SETUP_NOUS": fake, "AEGIA_SETUP_DIRECT": fake + "/direct/v1"}
+    install = subprocess.Popen(command, env=env, stdout=log.open("w"), stderr=subprocess.STDOUT)
+    try:
+        asyncio.run(rehearsal.drive(Path.home(), fake, opened if WINDOWS else lambda: log.read_text(encoding="utf-8"), "chat"))
+        print(f"Installed and answered in {time.monotonic() - started:.0f} s", flush=True)
+        assert install.wait(timeout=60) == 0, log.read_text(encoding="utf-8")
+        in_place(home)
+        print("Starts at sign-in, has its icon", flush=True)
+        rehearsal.survives_a_fall(home)
+        print("Came back after both programs were killed, stopped cleanly", flush=True)
+        if not WINDOWS:
+            again = subprocess.run(command, env=env, capture_output=True, text=True, timeout=60)
+            assert again.returncode == 3, again.stdout + again.stderr
+        errors = (home / "logs/errors.log").read_text(encoding="utf-8")
+        assert " ERROR " not in errors and "continuing without it" not in errors, errors
+        print("No errors in her log")
+    finally:
+        stop.set()
+        try:
+            picture(folder / "screen-last.png")
+        except Exception as exc:
+            print("no picture:", exc)
+        stand.kill()
+        for path in [*home.glob("*.log"), *(home / "logs").glob("*")]:
+            if path.is_file():
+                (folder / f"home-{path.name}").write_bytes(path.read_bytes())
+        for name in ("keeper.json", "keeper.state", "gateway_state.json"):
+            if (home / name).exists():
+                print(name, json.loads((home / name).read_text(encoding="utf-8")))
+
+
+if __name__ == "__main__":
+    main()

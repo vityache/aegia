@@ -1,0 +1,34 @@
+[build-system]
+requires = ["setuptools>=77,<84", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "aegia"
+version = "0.1.0"
+description = "Owner-first layer for Hermes Agent, shipped as a native Hermes plugin"
+requires-python = ">=3.11"
+license = "MIT"
+# Hermes resolves these through PM together with its own dependencies when the
+# plugin is enabled. Bounds follow the upstream pinning policy (>=floor,<next_major).
+dependencies = ["ruamel.yaml>=0.18.16,<0.19"]
+
+[project.entry-points."hermes_agent.plugins"]
+aegia = "aegia_plugin:register"
+
+[project.optional-dependencies]
+test = ["pytest>=9,<10", "pytest-asyncio>=1,<2", "aiohttp>=3.14,<4"]
+pilot-ocr = ["rapidocr==3.10.0", "onnxruntime>=1.32,<2"]
+
+[tool.setuptools]
+packages = ["aegia_plugin", "aegia_plugin.core", "aegia_plugin.core.router", "aegia_plugin.core.reviewer", "aegia_plugin.core.eval", "aegia_plugin.install", "aegia_plugin.chat"]
+package-dir = {aegia_plugin = "."}
+
+[tool.setuptools.package-data]
+aegia_plugin = ["plugin.yaml", "locales/*.yaml", "hooks/*/HOOK.yaml", "hooks/*/handler.py"]
+"aegia_plugin.core" = ["templates/*.yaml", "templates/*.md", "templates/skills/*/SKILL.md"]
+"aegia_plugin.core.eval" = ["*.yaml", "__fixtures__/*.yaml"]
+"aegia_plugin.install" = ["page.html", "page.js", "words.yaml", "aegia.svg", "aegia.ico", "aegia.icns"]
+"aegia_plugin.chat" = ["page.html", "page.js"]
+
+[tool.pytest.ini_options]
+asyncio_default_fixture_loop_scope = "function"

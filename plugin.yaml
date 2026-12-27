@@ -1,0 +1,12 @@
+name: aegia
+version: 0.1.0
+manifest_version: 2
+api_version: 1
+description: Owner-first layer for Hermes — safety gate, spend control, routing and Russian on the main path
+author: Aegia
+license: MIT
+homepage: https://aegia.dev
+tags: [safety, spend, routing, telegram, browser-chat]
+provides_tools: [aegia_image_read, aegia_image_replace_text, aegia_window_status, aegia_window_screenshot, aegia_picture_redraw, aegia_install, aegia_role, aegia_executor]
+provides_locales: [ru]
+provides_hooks: [pre_tool_call, post_tool_call, pre_llm_call, post_api_request, api_request_error, post_auxiliary_call, pre_gateway_dispatch, post_gateway_admission]

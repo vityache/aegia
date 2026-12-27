@@ -1,0 +1,3 @@
+name: aegia-online
+description: Приветствие Эгиды и уведомление при обычном старте шлюза
+events: [gateway:startup, "command:start"]

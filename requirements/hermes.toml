@@ -1,0 +1,10 @@
+# Hermes intentionally supports editable source installs, not wheels/sdists.
+source = "https://github.com/NousResearch/hermes-agent.git"
+# Release v1.1.1 of 24.12.2026.
+commit = "4f19896848cf7d09d934ec99c12f1c2e6c7de6ec"
+python = "3.14"
+# ddgs: web search without a key.
+# stt-whisper: voice messages turned into text on this computer.
+# computer-use: brings mcp, which the window tools speak.
+# anthropic: the language MiniMax speaks to a signed-in plan.
+extras = ["telegram", "ddgs", "stt-whisper", "computer-use", "anthropic"]

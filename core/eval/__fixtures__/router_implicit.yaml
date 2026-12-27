@@ -1,0 +1,96 @@
+# Implicit routing: the task is stated, the route is not.
+#
+# Threshold 0.9. These constrain the domain only. The executor and model
+# follow from the domain's standard in routes.yaml, and asserting them here
+# would test the config file rather than the classifier.
+#
+# Anonymised, as with the explicit set.
+
+subject: router
+track: deterministic
+group: implicit
+threshold: 0.9
+
+cases:
+  - id: mail-fetch-attachment
+    given: "Проверь почту, возьми аттач mail.zip, разархивируй в Загрузки, дай мне путь до директории"
+    expect:
+      domain: email.read
+
+  - id: mail-find-images
+    given: "На почте найди письмо \"фото для выступления\", там приложены два изображения"
+    expect:
+      domain: email.read
+
+  - id: mail-send-archive
+    given: "Заархивируй /path/to/project, пришли мне архив на почту"
+    expect:
+      domain: email.write
+
+  - id: deck-from-template
+    given: "Необходимо на основе приложенного шаблона создать презентацию. 1 слайд титульный, заголовок по теме встречи"
+    expect:
+      domain: presentation
+
+  - id: deck-three-slides
+    given: "Сделай на его основе презентацию из 3 слайдов на тему «Тест» и пришли готовый .pptx сюда"
+    expect:
+      domain: presentation
+
+  - id: rewrite-scripts
+    given: "Изучи скрипты в директории /path/to/project. Существующие проблемы: падает на пустом вводе. Перепиши на использование без библиотек"
+    expect:
+      domain: coding.project
+
+  - id: write-spec-docs
+    given: "Создай в /path/to/project файлы SPEC.md и CONTEXT.md по всей нашей работе: цель проекта, как устроены скрипты, что исправлено и почему"
+    expect:
+      domain: text
+
+  - id: regression-diagnosis
+    given: "Похоже, починили, но привнесли новый баг: теперь джоба не видит подзадачи. Я переслал письмо, проверь, что мы сломали?"
+    expect:
+      domain: coding.project
+
+  - id: list-open-windows
+    given: "Посмотри, какие окна сейчас открыты"
+    expect:
+      domain: computer.gui
+
+  - id: fill-field-do-not-submit
+    given: "Открой https://example.org/form заполни единственное поле на странице, покажи, что видишь, но НЕ отправляй"
+    expect:
+      domain: computer.browser
+
+  - id: scroll-and-return-text
+    given: "Нужно проскроллить ещё ниже и прислать мне текст до конца страницы"
+    expect:
+      domain: computer.browser
+
+  - id: describe-system-state
+    given: "Опиши состояние системы"
+    expect:
+      domain: computer.gui
+
+  - id: remember-a-term
+    given: "Запомни, что такое АББР"
+    expect:
+      domain: memory
+
+  - id: what-to-verify-by-eye
+    given: "Скажи мне, какие задачи нужно открыть в браузере и на какие поля посмотреть глазами, чтобы убедиться, что твои изменения верные"
+    expect:
+      domain: coding.project
+
+  # A question about the agent's own kit names other domains' things as
+  # candidates. W3 on 28.09 went to mail four times out of four on
+  # «почты через himalaya» (журнал, 271).
+  - id: own-kit-with-mail-in-the-list
+    given: "Что из почты, календаря и заметок у тебя уже работает, а что стоит подключить?"
+    expect:
+      domain: self
+
+  - id: own-kit-what-to-take
+    given: "Вот три репозитория с инструментами для браузера. Что бы ты взяла себе?"
+    expect:
+      domain: self

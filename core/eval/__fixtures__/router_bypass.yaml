@@ -1,0 +1,56 @@
+# Past the pipeline entirely.
+#
+# Replies to the agent's own question, acknowledgements, stop words. These
+# must reach the brain without a classifier call: paying for classification
+# on "ок" is the cheapest possible waste, and a stop word that waits on a
+# model round-trip has already failed to stop anything.
+#
+# Threshold 1.0. The filter is deterministic by construction — under 100
+# characters and no path, URL, attachment, project name or trigger word —
+# so anything it lets through is a defect in the rule, not a hard call.
+
+subject: router
+track: deterministic
+group: bypass
+threshold: 1.0
+
+cases:
+  - id: bare-test
+    given: "Тест"
+    expect:
+      bypass: true
+
+  - id: greeting
+    given: "Привет"
+    expect:
+      bypass: true
+
+  - id: answer-to-agent-question
+    given: "Да, прокрути, скопируй мне текст"
+    expect:
+      bypass: true
+
+  - id: stop-word
+    given: "Стой, не надо новую вкладку открывать"
+    expect:
+      bypass: true
+
+  - id: confirmation-works
+    given: "Все работает"
+    expect:
+      bypass: true
+
+  - id: confirmation-checked
+    given: "Проверил"
+    expect:
+      bypass: true
+
+  - id: short-ok
+    given: "ок"
+    expect:
+      bypass: true
+
+  - id: continue
+    given: "продолжай"
+    expect:
+      bypass: true
