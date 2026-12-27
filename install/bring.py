@@ -155,7 +155,9 @@ def follow():
     os.chdir(Path.home())
     os.environ.pop("VIRTUAL_ENV", None)
     if WINDOWS:
-        return subprocess.run(command, creationflags=subprocess.CREATE_NO_WINDOW).returncode
+        # Without these a program started with no console writes to nobody, and the window would never hear of the page.
+        return subprocess.run(command, stdin=subprocess.DEVNULL, stdout=sys.stdout, stderr=sys.stderr,
+                              creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0)).returncode
     os.execv(command[0], command)
 
 

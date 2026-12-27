@@ -50,6 +50,33 @@ def opened():
     return "\n".join(found)
 
 
+def where_it_stands(folder, home):
+    """What was running and where, for a failure that left nothing in the logs."""
+    out = [f"rehearsal folder: {(Path.home() / 'rehearsal').exists()}"]
+    for process in psutil.process_iter(["pid", "ppid", "name", "cmdline"]):
+        words = " ".join(process.info["cmdline"] or [])
+        if ".aegia" in words or "bash" in words or "mkdir" in words:
+            out.append(f"{process.info['pid']} < {process.info['ppid']} {words[:600]}")
+            if "gateway run" in words:
+                stack = subprocess.run(["py-spy", "dump", "--pid", str(process.info["pid"])], capture_output=True, text=True, timeout=40)
+                out.append(stack.stdout + stack.stderr)
+    if WINDOWS and (home / "git/bin/bash.exe").exists():
+        for words in (["-c", "exit 0"], ["-lc", "pwd; echo $HOME; which mkdir"], ["-lc", "exit 0"]):
+            began = time.monotonic()
+            try:
+                done = subprocess.run([str(home / "git/bin/bash.exe"), *words], capture_output=True, text=True, timeout=40, stdin=subprocess.DEVNULL)
+                out.append(f"bash {words}: {time.monotonic() - began:.1f} s, {done.returncode} {done.stdout} {done.stderr}")
+            except subprocess.TimeoutExpired:
+                out.append(f"bash {words}: more than 40 s")
+    if (home / "plugin-data/aegia/chat").exists():
+        import sqlite3
+
+        for path in (home / "plugin-data/aegia/chat").glob("*.db"):
+            for (table,) in sqlite3.connect(path).execute("select name from sqlite_master where type='table'").fetchall():
+                out += [str(row)[:500] for row in sqlite3.connect(path).execute(f'select * from "{table}"').fetchall()[-12:]]
+    (folder / "standing.txt").write_text("\n".join(out), encoding="utf-8")
+
+
 def in_place(home):
     """Aegia starts at sign-in and is found among the programs."""
     if WINDOWS:
@@ -91,6 +118,8 @@ def main():
     try:
         asyncio.run(rehearsal.drive(Path.home(), fake, opened if WINDOWS else lambda: log.read_text(encoding="utf-8"), "chat"))
         print(f"Installed and answered in {time.monotonic() - started:.0f} s", flush=True)
+        if not WINDOWS:  # the installer waits for as long as its last page is being read
+            subprocess.run(["osascript", "-e", 'quit app "Safari"'], check=False, timeout=30)
         assert install.wait(timeout=60) == 0, log.read_text(encoding="utf-8")
         in_place(home)
         print("Starts at sign-in, has its icon", flush=True)
@@ -102,6 +131,9 @@ def main():
         errors = (home / "logs/errors.log").read_text(encoding="utf-8")
         assert " ERROR " not in errors and "continuing without it" not in errors, errors
         print("No errors in her log")
+    except BaseException:
+        where_it_stands(folder, home)
+        raise
     finally:
         stop.set()
         try:
