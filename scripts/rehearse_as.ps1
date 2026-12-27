@@ -18,12 +18,13 @@ set GITHUB_ACTIONS=true
 set PYTHONUTF8=1
 set PYTHONDONTWRITEBYTECODE=1
 set PATH=$(Split-Path $python);$(Split-Path $python)\Scripts;%PATH%
+echo %USERPROFILE%
 cd /d "$((Get-Location).Path)"
 "$python" -X utf8 scripts\rehearse_here.py "$Seen\run" "$Installer" > "$Seen\said.txt" 2>&1
 exit /b %ERRORLEVEL%
 "@ | Set-Content -Encoding ascii $start
 $who = New-Object Management.Automation.PSCredential $name, $password
-$run = Start-Process cmd.exe -ArgumentList "/c", "`"$start`"" -Credential $who -LoadUserProfile -WorkingDirectory $Seen -PassThru
+$run = Start-Process cmd.exe -ArgumentList "/c", "`"$start`"" -Credential $who -LoadUserProfile -UseNewEnvironment -WorkingDirectory $Seen -PassThru
 $null = $run.Handle
 $ended = $run.WaitForExit(900000)
 Get-Content -Encoding utf8 "$Seen\said.txt"
