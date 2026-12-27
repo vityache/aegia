@@ -106,7 +106,11 @@ def run(*words, folder=HOME):
     env = {name: value for name, value in os.environ.items() if name not in ("VIRTUAL_ENV", "PYTHONHOME", "PYTHONPATH")}
     env.setdefault("UV_PYTHON_INSTALL_DIR", str(HOME / "python"))
     env["UV_PROJECT_ENVIRONMENT"] = str(VENV)
-    done = subprocess.run([str(word) for word in words], cwd=folder, env=env, stdin=subprocess.DEVNULL, capture_output=True, text=True,
+    hidden = None
+    if WINDOWS:
+        # Git unpacks behind a little window of its own, whose Cancel would stop the setup halfway.
+        hidden = subprocess.STARTUPINFO(dwFlags=subprocess.STARTF_USESHOWWINDOW, wShowWindow=subprocess.SW_HIDE)
+    done = subprocess.run([str(word) for word in words], cwd=folder, env=env, startupinfo=hidden, stdin=subprocess.DEVNULL, capture_output=True, text=True,
                           encoding="utf-8", errors="replace", creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
     if done.returncode:
         _note(f"{' '.join(map(str, words))}\n{done.stdout}\n{done.stderr}")
@@ -122,8 +126,7 @@ def bring_bash():
     packed, fresh = HOME / "git-setup.exe", HOME / "git.new"
     fetch(pin["url"], packed, pin["sha256"])
     shutil.rmtree(fresh, ignore_errors=True)
-    # -gm2: without its own little window, whose Cancel would stop the setup halfway.
-    run(packed, f"-o{fresh.name}", "-y", "-gm2")
+    run(packed, f"-o{fresh.name}", "-y")
     if not (fresh / "bin/bash.exe").exists():
         raise Stop("build")
     os.replace(fresh, folder)
