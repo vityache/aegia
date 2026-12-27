@@ -44,6 +44,8 @@ def watch(folder, stop):
 
 def opened():
     """The address the browser was started with: the installer's window tells it to nobody else."""
+    if (stopped := Path.home() / ".aegia/setup.log").exists():
+        raise SystemExit("The installer stopped:\n" + stopped.read_text(encoding="utf-8")[-6000:])
     found = []
     for process in psutil.process_iter(["cmdline"]):
         found += [word for word in process.info["cmdline"] or [] if "/?k=" in word]
