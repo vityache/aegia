@@ -241,7 +241,7 @@ def _launchctl(*words):
 
 
 def command(home):
-    return [str(python(home, window=True)), "-X", "utf8", "-m", "aegia_plugin.install.keeper"]
+    return [str(python(home, window=True)), "-X", "utf8", "-m", "aegia_plugin.install.keeper", str(home)]
 
 
 def _run_list():
@@ -311,6 +311,6 @@ def stop(home, seconds=GRACE + 15):
 
 
 if __name__ == "__main__":
-    here = Path(sys.prefix).parent
+    here = Path(sys.argv[1])  # its own path will not do: a Mac may give the folder the link leads to
     os.environ["HERMES_HOME"] = str(here)
     sys.exit(keep(here))

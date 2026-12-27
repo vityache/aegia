@@ -291,7 +291,11 @@ def sweep(home, data):
     things = [str(home)] if data else [str(path) for path in _things(home, data)]
     if bring.WINDOWS:
         script = ("$gone = $env:AEGIA_GONE -split '\\|'; Wait-Process -Id $env:AEGIA_PID -Timeout 120 -ErrorAction SilentlyContinue; "
-                  "foreach ($try in 1..30) { foreach ($one in $gone) { if (Test-Path -LiteralPath $one) { "
+                  "foreach ($try in 1..30) { "
+                  # A page of hers still open in the browser keeps a program running, and a running program cannot be deleted here.
+                  "Get-Process | Where-Object { $path = $_.Path; $path -and ($gone | Where-Object { "
+                  "$path.StartsWith($_ + '\\', [StringComparison]::OrdinalIgnoreCase) }) } | Stop-Process -Force -ErrorAction SilentlyContinue; "
+                  "foreach ($one in $gone) { if (Test-Path -LiteralPath $one) { "
                   "Remove-Item -LiteralPath $one -Recurse -Force -ErrorAction SilentlyContinue } }; "
                   "if (-not ($gone | Where-Object { Test-Path -LiteralPath $_ })) { break }; Start-Sleep -Seconds 1 }")
         subprocess.Popen(["powershell", "-NoProfile", "-NonInteractive", "-Command", script], cwd=home.parent, stdin=subprocess.DEVNULL,

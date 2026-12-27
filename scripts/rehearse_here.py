@@ -72,6 +72,9 @@ def where_it_stands(folder, home):
                 out.append(f"bash {words}: {time.monotonic() - began:.1f} s, {done.returncode} {done.stdout} {done.stderr}")
             except subprocess.TimeoutExpired:
                 out.append(f"bash {words}: more than 40 s")
+    else:
+        job = subprocess.run(["launchctl", "print", f"gui/{os.getuid()}/dev.aegia.keeper"], capture_output=True, text=True)
+        out += [job.stdout + job.stderr, *(f"{path}\n{path.read_text(encoding='utf-8', errors='replace')[-3000:]}" for path in home.glob("versions/*/logs/*"))]
     if (home / "plugin-data/aegia/chat").exists():
         import sqlite3
 
