@@ -159,7 +159,9 @@ def main():
             again = subprocess.Popen(command, env=env, stdout=(folder / "again.log").open("w"), stderr=subprocess.STDOUT)
 
             async def link():
-                shown = opened() if WINDOWS else (folder / "again.log").read_text(encoding="utf-8")
+                # A browser that is already open takes the address and its messenger is gone at once, so Aegia's own note is read.
+                note = home / "settings-page.json" if WINDOWS else folder / "again.log"
+                shown = note.read_text(encoding="utf-8") if note.exists() else ""
                 fresh = [one for one in re.findall(LINK, shown) if one not in before]
                 assert fresh or again.poll() in (None, 0), (folder / "again.log").read_text(encoding="utf-8")
                 return fresh and fresh[-1]
