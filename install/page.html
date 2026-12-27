@@ -115,6 +115,14 @@ button.mini { font: inherit; text-align: start; min-height: 0; }
 #guide dd { margin: 0 0 12px; }
 .pills { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 6px; }
 .pills button { font-size: 14px; min-height: 36px; padding: 5px 13px; }
+.part h2 { display: flex; gap: 10px; align-items: center; margin-bottom: 8px; }
+.part p { margin-bottom: 8px; }
+.part .row { margin-bottom: 0; }
+.dot { width: 12px; height: 12px; border-radius: 50%; background: var(--line); flex: none; }
+.dot.good { background: var(--deep); }
+.dot.bad { background: var(--bad); }
+.told { background: var(--tint); border-radius: 10px; padding: 11px 14px; }
+button.grave { background: var(--bad); border-color: var(--bad); color: var(--ground); }
 .choice .note { display: block; font-size: 14px; color: var(--soft); }
 </style>
 </head>
@@ -125,6 +133,27 @@ button.mini { font: inherit; text-align: start; min-height: 0; }
 <p class="trouble" id="lost" data-w="lost" role="alert" hidden></p>
 
 <div id="ask">
+<div class="screen" data-step="over" hidden>
+  <h1 data-w="over" style="margin-bottom:18px"></h1>
+  <p class="told" id="told" role="status" hidden></p>
+  <section class="part"><h2><i class="dot" id="well-dot"></i><span id="well"></span></h2><p id="well-how" hidden></p>
+    <div class="row"><a class="button" id="over-chat" href="/chat" data-w="done_chat"></a><button class="quiet" id="over-restart" data-w="restart"></button></div></section>
+  <section class="part"><h2 data-w="over_brain"></h2><p id="over-model"></p><div class="row"><button class="quiet" id="over-brain" data-w="change"></button></div></section>
+  <section class="part"><h2 data-w="over_where"></h2><dl class="sum" id="over-places"></dl></section>
+  <section class="part"><h2 data-w="over_version"></h2><p id="over-now"></p>
+    <div id="over-offer" hidden><p><b id="offer-name"></b></p><p id="offer-news" style="white-space:pre-wrap"></p></div>
+    <div class="row"><button id="over-update" hidden></button><button class="quiet" id="over-check" data-w="check"></button><button class="quiet" id="over-back" hidden></button></div>
+    <p class="trouble" id="check-trouble" role="alert" hidden></p></section>
+  <p><button class="link small" id="over-remove" data-w="remove"></button></p>
+</div>
+
+<div class="screen" data-step="sure" hidden>
+  <h1 id="sure-name"></h1><p class="lead" id="sure-how"></p>
+  <section id="sure-data" hidden><label class="choice"><input type="radio" name="data" id="data-keep" checked><span><b data-w="remove_keep"></b><span class="note" id="data-keep-how"></span></span></label>
+    <label class="choice"><input type="radio" name="data" id="data-gone"><span><b data-w="remove_all"></b><span class="note" data-w="remove_all_how"></span></span></label>
+    <p class="small soft" data-w="remove_outside" style="margin:14px 0 0"></p></section>
+</div>
+
 <div class="screen" data-step="where" hidden>
   <h1 data-w="where"></h1><p class="lead" data-w="where_how"></p>
   <div class="cards">
@@ -218,6 +247,7 @@ button.mini { font: inherit; text-align: start; min-height: 0; }
   <p id="key-empty" class="warn" hidden><span id="key-empty-how"></span> <a id="key-credit" href="https://openrouter.ai/settings/credits" target="_blank" rel="noreferrer" data-w="key_credit"></a></p>
   <p id="models-wait" class="soft" data-w="loading"></p>
   <p class="trouble" id="model-trouble" role="alert" hidden></p>
+  <p id="renew-box" hidden><button class="link small" id="renew" type="button" data-w="renew"></button></p>
   <div id="models" hidden>
     <div id="picks" role="radiogroup"></div>
     <details id="all-box"><summary id="all-count"></summary>
@@ -255,9 +285,11 @@ button.mini { font: inherit; text-align: start; min-height: 0; }
 </div>
 
 <section id="work" hidden>
+  <p id="work-how" hidden></p>
   <ol class="steps" id="steps"></ol>
 </section>
 <p class="trouble" id="failed" role="alert" hidden></p>
+<div id="gone" hidden><h1 data-w="gone"></h1><p class="lead" id="gone-how"></p></div>
 <div id="done" hidden>
   <h1 data-w="done"></h1>
   <p class="lead" id="done-how"></p>

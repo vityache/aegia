@@ -97,6 +97,8 @@ def qr(link):
 
 
 class Setup:
+    installed = False
+
     def __init__(self, home, hermes, *, telegram=homes.TELEGRAM, openrouter=homes.OPENROUTER, sign_in=SIGN_IN,
                  managed=None, openai="", nous="", direct="", start=services.start, linger=services.keep_after_logout):
         self.home, self.hermes, self.telegram, self.openrouter = home, hermes, telegram, openrouter
@@ -116,7 +118,7 @@ class Setup:
         self.sources = []
         self.steps, self.done, self.failed, self.brought, self.missed, self.lingers = {}, False, None, {}, [], True
         self.seen = time.monotonic()
-        self._waiting = self._work = self._oauth = None
+        self._waiting = self._work = self._oauth = self._ended = None
 
     # --- Telegram
 
@@ -404,17 +406,7 @@ class Setup:
             raise Trouble("where_first")
         if telegram and self.owner is None:
             raise Trouble("bot_first")
-        access = wish.get("access") if wish.get("access") in homes.ACCESS else "openrouter"
-        zdr = _private(wish)
-        model, amount = wish.get("model"), None
-        if not isinstance(model, str):
-            raise Trouble("model_first")
-        if access not in homes.PRICED:
-            if model not in [row["id"] for row in await self.offers(access)]:
-                raise Trouble("model_first")
-        else:
-            terms = await self.terms(model, zdr, access)
-            amount = NOTHING if terms["cost"] == 0 else self._sum(wish.get("per_day"), terms["floor"])
+        brain = await self._brain(wish)
         language = wish.get("language") if wish.get("language") in dict(words.languages()) else "en"
         zone = wish.get("timezone")
         try:
@@ -424,12 +416,25 @@ class Setup:
         source = next((item for item in self.sources if item.name == wish.get("source")), None)
         kinds = [kind for kind in wish.get("move") or () if kind in ("memory", "manners", "skills", "jobs")]
         choice = homes.Choice(
-            model=model, chat=chat, access=access, key=self.api_key if access == "openrouter" else self.keys.get(access), per_day=amount,
-            zdr=zdr, language=language, timezone=zone,
+            **brain, chat=chat, language=language, timezone=zone,
             **({"token": self.token, "owner": self.owner} if telegram else {}))
         self.chat, self.telegram_on = chat, telegram
         self.failed, self.steps = None, {name: "wait" for name in STEPS if name != "move" or source and kinds}
         self._work = asyncio.create_task(self._install(choice, source, kinds))
+
+    async def _brain(self, wish):
+        """What she thinks with, checked against the service itself."""
+        access = wish.get("access") if wish.get("access") in homes.ACCESS else "openrouter"
+        zdr, model, amount = _private(wish), wish.get("model"), None
+        if not isinstance(model, str):
+            raise Trouble("model_first")
+        if access not in homes.PRICED:
+            if model not in [row["id"] for row in await self.offers(access)]:
+                raise Trouble("model_first")
+        else:
+            terms = await self.terms(model, zdr, access)
+            amount = NOTHING if terms["cost"] == 0 else self._sum(wish.get("per_day"), terms["floor"])
+        return {"model": model, "access": access, "key": self.api_key if access == "openrouter" else self.keys.get(access), "per_day": amount, "zdr": zdr}
 
     @staticmethod
     def _sum(said, floor):
@@ -444,14 +449,21 @@ class Setup:
         return amount
 
     async def _install(self, choice, source, kinds):
-        step = "home"
-        try:
-            for step in self.steps:
-                self.steps[step] = "now"
-                await getattr(self, "_do_" + step)(choice, source, kinds)
-                self.steps[step] = "done"
+        async def end():
             homes.finished(self.home)
             self.done = True
+
+        await self._go({step: lambda work=getattr(self, "_do_" + step): work(choice, source, kinds) for step in self.steps}, end)
+
+    async def _go(self, works, end):
+        """One step after another, each shown on the page. ``end`` is a part of the last one."""
+        step = next(iter(works))
+        try:
+            for step, work in works.items():
+                self.steps[step] = "now"
+                await work()
+                self.steps[step] = "done"
+            await end()
         except Exception as exc:
             # Where, but not the words of the failure: they may carry a key.
             places = " < ".join(f"{Path(frame.filename).name}:{frame.lineno}" for frame in reversed(traceback.extract_tb(exc.__traceback__)[-6:]))
@@ -491,6 +503,16 @@ class Setup:
             except Trouble:
                 log.warning("The greeting was not delivered")
 
+    async def look(self):
+        """Whatever has to be asked before the page is told how things stand."""
+
+    def over(self):
+        """The setup is done and its last page has been read."""
+        if not self.done:
+            return False
+        self._ended = self._ended or time.monotonic()
+        return time.monotonic() - self.seen > 20 or time.monotonic() - self._ended > LINGER
+
     async def chat_link(self):
         if not (self.done and self.chat):
             raise Trouble("chat_unreachable")
@@ -513,7 +535,7 @@ class Setup:
             "key": self.api_key is not None, "account": self.account, "key_trouble": told(self.trouble.get("key")),
             "plan": {"email": self.plan.saved.get("email", "")} if self.plan.signed_in else None,
             "plan_trouble": told(self.trouble.get("plan")), "chat": self.chat, "telegram": self.telegram_on,
-            "devices": {name: {"signed": item.signed_in, "code": item.code,
+            "devices": {name: {"signed": item.signed_in and item.code is None, "code": item.code,  # a new one is waited for
                                "trouble": told(item.trouble and Trouble("device_" + item.trouble, service=item.name))}
                         for name, item in self.devices.items()}, "keys": sorted(self.keys), "nous_empty": self.nous_empty,
             "steps": self.steps, "done": self.done, "failed": told(self.failed), "brought": self.brought,
@@ -594,6 +616,7 @@ def build_app(setup):
                        "errand": list(ERRAND)})
 
     async def state(request):
+        await setup.look()
         return answer(setup.view(speak(request)))
 
     async def bot(request):
@@ -673,6 +696,10 @@ def build_app(setup):
         await setup.finish(await body(request))
         return answer({})
 
+    async def task(request):
+        await setup.task(request.match_info["name"], await body(request))
+        return answer({})
+
     app = web.Application(middlewares=[guard], client_max_size=64 * 1024)
     app.add_routes([web.get("/", index), web.get("/page.js", script), web.get("/words", said), web.get("/state", state),
                     web.post("/bot", bot), web.get("/bot/code", bot_code), web.post("/bot/new", new_bot),
@@ -681,7 +708,8 @@ def build_app(setup):
                     web.get("/chatgpt", plan_leave), web.get(chatgpt.CALLBACK, plan_back), web.get("/chatgpt/models", plan_models),
                     web.get("/device/{service}", device), web.get("/{service:grok|minimax|mistral|zai}/models", offered),
                     web.post("/key/{service:mistral|zai}", plan_key),
-                    web.get("/chat", chat), web.post("/models", models), web.post("/model", model), web.post("/finish", finish)])
+                    web.get("/chat", chat), web.post("/models", models), web.post("/model", model), 
+                    web.post(r"/task/{name:\w+}", task) if setup.installed else web.post("/finish", finish)])
     return app
 
 
@@ -694,12 +722,7 @@ async def serve(setup, opened, port=0):
         await web.TCPSite(runner, "127.0.0.1", port).start()
         setup.port = runner.addresses[0][1]
         opened(f"http://127.0.0.1:{setup.port}/?k={setup.key}")
-        finished = None
-        while not (setup.done and time.monotonic() - setup.seen > 20):
-            if setup.done:
-                finished = finished or time.monotonic()
-                if time.monotonic() - finished > LINGER:
-                    break
+        while not setup.over():
             await asyncio.sleep(1)
     finally:
         for task in (setup._waiting, setup._work):

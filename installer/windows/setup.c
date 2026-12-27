@@ -175,7 +175,8 @@ static DWORD WINAPI work(void *unused) {
         return 0;
     }
     CreateDirectoryW(home, NULL);
-    if (!there(L".setup-unfinished") && (there(L"config.yaml") || there(L".env") || there(L"state.db"))) {
+    /* One put together by hand is left alone; one from this installer is updated, or brought back to the data she left. */
+    if (!there(L"place.json") && !there(L".setup-unfinished") && (there(L"config.yaml") || there(L".env") || there(L"state.db"))) {
         tell(SAY_READY, 0);
         return 0;
     }
@@ -198,6 +199,8 @@ static DWORD WINAPI work(void *unused) {
     swprintf(command, LONG_ROOM, L"\"%ls\" run --quiet --no-project --no-config --python 3.14 \"%ls\\aegia-source\\install\\bring.py\"", path, home);
     swprintf(path, ROOM, L"%ls\\python", home);
     SetEnvironmentVariableW(L"UV_PYTHON_INSTALL_DIR", path);
+    swprintf(path, ROOM, L"%ls\\uv-cache", home);
+    SetEnvironmentVariableW(L"UV_CACHE_DIR", path);
     code = run(command);
     /* A reason that was told already stays on the screen. */
     if (code) tell(SAY_STOP, 0);

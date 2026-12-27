@@ -4,6 +4,10 @@ The same on Linux, on a Mac and on Windows. ``install.sh`` or the Windows instal
 Aegia's own files and ``uv`` in place and runs this with a bare Python: only the standard
 library is here. In the Windows installer's window the words belong to the window, and this
 prints marks for it: ``@step 2``, ``@part 40``, ``@stop space``, ``@done``.
+
+Every version stands whole in ``versions/<number>``, and ``venv`` is a link to the one that
+works now. So a new version is built beside the old one, which keeps working, and going back
+is turning one link. Hermes lies beside them once for all versions that use the same release.
 """
 
 import hashlib
@@ -20,9 +24,9 @@ import urllib.error
 import urllib.request
 
 HOME = Path.home() / ".aegia"
-SOURCE, HERMES, VENV = HOME / "aegia-source", HOME / "hermes-source", HOME / "venv"
+VERSIONS, LINK = HOME / "versions", HOME / "venv"
+BUILT = "built.json"  # stands in a version's folder once it is whole
 WINDOWS = sys.platform == "win32"
-PYTHON = VENV / ("Scripts/python.exe" if WINDOWS else "bin/python")
 WINDOW = os.environ.get("AEGIA_SETUP_WINDOW") == "1"
 LOG = HOME / "setup.log"
 ROOM = 4_000_000_000
@@ -55,7 +59,7 @@ def say(kind, what):
 
 def fetch(address, target, sha256=None):
     """The whole file or none of it. A local path is accepted for rehearsals."""
-    if not address.startswith("https://"):
+    if not address.startswith(("https://", "http://127.0.0.1:")):
         shutil.copyfile(address, target)
         return
     part = target.with_name(target.name + ".part")
@@ -102,10 +106,16 @@ def _note(text):
         out.write(text.rstrip() + "\n")
 
 
-def run(*words, folder=HOME):
-    env = {name: value for name, value in os.environ.items() if name not in ("VIRTUAL_ENV", "PYTHONHOME", "PYTHONPATH")}
+def own(env):
+    """uv keeps Python and its store inside Aegia's folder, so nothing is left behind when she is removed."""
+    env = {name: value for name, value in env.items() if name not in ("VIRTUAL_ENV", "PYTHONHOME", "PYTHONPATH")}
     env.setdefault("UV_PYTHON_INSTALL_DIR", str(HOME / "python"))
-    env["UV_PROJECT_ENVIRONMENT"] = str(VENV)
+    env.setdefault("UV_CACHE_DIR", str(HOME / "uv-cache"))
+    return env
+
+
+def run(*words, folder=HOME, **more):
+    env = own(os.environ) | more
     hidden = None
     if WINDOWS:
         # Git unpacks behind a little window of its own, whose Cancel would stop the setup halfway.
@@ -117,12 +127,12 @@ def run(*words, folder=HOME):
         raise Stop("net" if any(word in done.stderr for word in ("Failed to fetch", "Failed to download", "dns error", "error sending request")) else "build")
 
 
-def bring_bash():
+def bring_bash(hermes):
     """Hermes runs commands in bash. On Windows it comes from the build of Git that Hermes itself has pinned."""
     folder = HOME / "git"
     if (folder / "bin/bash.exe").exists():
         return
-    pin = json.loads((HERMES / "pm/lock.json").read_text(encoding="utf-8"))["packages"]["git"]["artifacts"]["win32-x64"]
+    pin = json.loads((hermes / "pm/lock.json").read_text(encoding="utf-8"))["packages"]["git"]["artifacts"]["win32-x64"]
     packed, fresh = HOME / "git-setup.exe", HOME / "git.new"
     fetch(pin["url"], packed, pin["sha256"])
     shutil.rmtree(fresh, ignore_errors=True)
@@ -133,30 +143,77 @@ def bring_bash():
     packed.unlink()
 
 
-def main():
-    uv = os.environ["AEGIA_SETUP_UV"]
-    if not VENV.exists() and shutil.disk_usage(HOME).free < ROOM:
+def python(root):
+    return root / "venv" / ("Scripts/python.exe" if WINDOWS else "bin/python")
+
+
+def number(source):
+    return tomllib.loads((source / "pyproject.toml").read_text(encoding="utf-8"))["project"]["version"]
+
+
+def build(source):
+    """Aegia from *source* as a version of her own, beside those already there. Returns its folder."""
+    uv, root = os.environ["AEGIA_SETUP_UV"], VERSIONS / number(source)
+    if (root / BUILT).exists():
+        return root
+    if not (root / "venv").exists() and shutil.disk_usage(HOME).free < ROOM:
         raise Stop("space")
-    pins = tomllib.loads((SOURCE / "requirements/hermes.toml").read_text(encoding="utf-8"))
+    here = root / "aegia-source"
+    if source != here:
+        shutil.rmtree(here, ignore_errors=True)
+        shutil.copytree(source, here)
+    pins = tomllib.loads((here / "requirements/hermes.toml").read_text(encoding="utf-8"))
+    hermes = VERSIONS / f"hermes-{pins['commit'][:12]}"
     say("step", "2")
-    if not HERMES.exists():
-        archive = HOME / "hermes-source.tar.gz"
+    if not hermes.exists():
+        archive = VERSIONS / "hermes.tar.gz"
         fetch(os.environ.get("AEGIA_HERMES_ARCHIVE") or f"https://github.com/NousResearch/hermes-agent/archive/{pins['commit']}.tar.gz", archive)
-        unpack(archive, HERMES)
+        unpack(archive, hermes)
     if WINDOWS:
-        bring_bash()
+        bring_bash(hermes)
     say("step", "3")
-    if not PYTHON.exists():
-        run(uv, "venv", "--quiet", "--python", pins["python"], VENV)
+    if not python(root).exists():
+        run(uv, "venv", "--quiet", "--python", pins["python"], root / "venv")
     run(uv, "sync", "--quiet", "--locked", "--no-dev", *(word for extra in pins["extras"] for word in ("--extra", extra)),
-        "--python", PYTHON, folder=HERMES)
+        "--python", python(root), folder=hermes, UV_PROJECT_ENVIRONMENT=str(root / "venv"))
     # From inside the folder: uv takes a path with a space, as in "John Smith", for two files here.
-    run(uv, "pip", "install", "--quiet", "--python", PYTHON, "--overrides", "requirements/hermes-overrides.txt", ".", folder=SOURCE)
+    run(uv, "pip", "install", "--quiet", "--python", python(root), "--overrides", "requirements/hermes-overrides.txt", ".", folder=here)
+    (root / BUILT).write_text(json.dumps({"hermes": hermes.name}), encoding="utf-8")
+    return root
 
 
-def follow():
+def turn(root):
+    """From now on *root* is the version everything starts from."""
+    target = root / "venv"
+    if WINDOWS:
+        import _winapi
+
+        if os.path.lexists(LINK):
+            os.rmdir(LINK)  # a junction goes, what it leads to stays; a real folder is refused
+        _winapi.CreateJunction(str(target), str(LINK))
+        return
+    fresh = LINK.with_name("venv.new")
+    fresh.unlink(missing_ok=True)
+    fresh.symlink_to(target.relative_to(HOME))
+    os.replace(fresh, LINK)
+
+
+def working():
+    """An Aegia that has been set up is here. Changing the version is then a matter of her own settings page."""
+    return (HOME / "config.yaml").exists() and not (HOME / ".setup-unfinished").exists()
+
+
+def main(source):
+    VERSIONS.mkdir(exist_ok=True)
+    root = build(source)
+    if not working():
+        turn(root)
+    return root
+
+
+def follow(root):
     """The setup page, from the environment that has just been built."""
-    command = [str(PYTHON), "-X", "utf8", "-m", "aegia_plugin.install"]
+    command = [str(python(root)), "-X", "utf8", "-m", "aegia_plugin.install", "--installer"]
     os.chdir(Path.home())
     os.environ.pop("VIRTUAL_ENV", None)
     if WINDOWS:
@@ -168,8 +225,11 @@ def follow():
 
 if __name__ == "__main__":
     os.umask(0o077)
+    given = Path(__file__).resolve().parents[1]
     try:
-        main()
+        made = main(given)
+        if given == HOME / "aegia-source":
+            shutil.rmtree(given, ignore_errors=True)  # the next installer brings its own, with nothing of this one mixed in
     except Stop as stop:
         say("stop", stop.args[0])
         sys.exit(1)
@@ -177,4 +237,4 @@ if __name__ == "__main__":
         _note(f"{type(exc).__name__}: {exc}")
         say("stop", "build")
         sys.exit(1)
-    sys.exit(follow())
+    sys.exit(0 if "--build" in sys.argv else follow(made))

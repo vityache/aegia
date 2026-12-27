@@ -30,7 +30,7 @@ WORDS = {
     "title": "Эгида", "write": "Напишите сообщение", "send": "Отправить", "attach": "Прикрепить файл", "voice": "Сказать голосом",
     "voice_stop": "Закончить и отправить", "stop": "Остановить", "fresh": "Новая беседа", "earlier": "Показать раньше",
     "typing": "Эгида работает…", "lost": "Нет связи с Эгидой. Страница подключится сама.", "answer": "Ответить", "done": "Готово",
-    "drop": "Убрать", "no_microphone": "Браузер не дал доступ к микрофону.",
+    "drop": "Убрать", "settings": "Настройки", "opening": "Открываю настройки…", "no_microphone": "Браузер не дал доступ к микрофону.",
     "hello": "Здесь вы говорите с Эгидой. Напишите, что нужно сделать, обычными словами.",
     "too_big": "Файл слишком большой: можно до 50 МБ.",
 }
@@ -91,6 +91,14 @@ def build_app(chat):
         tickets[value] = now + TICKET_SECONDS
         return web.json_response({"url": f"http://{hosts['spare' in request.query]}/?t={value}"})
 
+    async def settings(request):
+        """The settings are a program of their own: they stop and start the one this page belongs to."""
+        from ..install import settings as page
+
+        url = await asyncio.to_thread(page.link, home())
+        return web.json_response({"url": url} if url else {"trouble": tr("Настройки не открылись. Попробуйте значок Эгиды в меню программ.")},
+                                 status=200 if url else 503)
+
     async def index(request):
         return web.Response(text=(HERE / "page.html").read_text(encoding="utf-8"), content_type="text/html")
 
@@ -100,7 +108,7 @@ def build_app(chat):
     async def start(request):
         rows = await asyncio.to_thread(chat.journal.last)
         return web.json_response({"messages": rows, "seq": await asyncio.to_thread(chat.journal.seq), "typing": chat.typing,
-                                  "words": words(), "language": get_language()})
+                                  "words": words(), "language": get_language(), "settings": (home() / "place.json").exists()})
 
     async def earlier(request):
         before = request.query.get("before", "")
@@ -173,7 +181,7 @@ def build_app(chat):
 
     app = web.Application(middlewares=[guard], client_max_size=MAX_BODY)
     app.add_routes([web.post("/ticket", ticket), web.get("/", index), web.get("/page.js", script), web.get("/start", start),
-                    web.get("/earlier", earlier), web.get("/feed", feed), web.post("/message", message), web.post("/press", press),
+                    web.get("/earlier", earlier), web.get("/feed", feed), web.post("/message", message), web.post("/press", press), web.post("/settings", settings),
                     web.get(r"/file/{id:\d+}", file)])
     return app
 

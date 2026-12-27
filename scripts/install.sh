@@ -1,6 +1,7 @@
 #!/bin/sh
 # Aegia for Linux and for a Mac: brings Hermes and Aegia into ~/.aegia, then opens the setup page in a browser.
 # Nothing outside ~/.aegia is written here; the page adds the autostart and an icon at the end.
+# Run again, it updates an Aegia that is already here, or brings her back to the data she left.
 set -eu
 umask 077
 
@@ -43,14 +44,17 @@ unpack() { # <archive or address> <folder>
     *) cp "$1" "$2.tar.gz" ;;
     esac
     tar -xzf "$2.tar.gz" -C "$2.new" --strip-components=1
-    rm -f "$2.tar.gz"
+    rm -rf "$2.tar.gz" "$2"
     mv "$2.new" "$2"
 }
 
 find_uv() {
-    if command -v uv >/dev/null 2>&1; then uv=$(command -v uv); return; fi
     uv=$home/bin/uv
     [ -x "$uv" ] && return
+    mkdir -p "$home/bin"
+    # She updates herself later, so she needs a uv of her own even where there is one already.
+    if known=$(command -v uv 2>/dev/null) && cp -L "$known" "$uv" 2>/dev/null && "$uv" --version >/dev/null 2>&1; then return; fi
+    rm -f "$uv"
     curl --proto '=https' --fail --silent --show-error --location "https://astral.sh/uv/$UV/install.sh" -o "$home/uv-install.sh"
     UV_UNMANAGED_INSTALL=$home/bin sh "$home/uv-install.sh" >/dev/null
     rm -f "$home/uv-install.sh"
@@ -69,16 +73,17 @@ main() {
     [ "$(id -u)" != 0 ] || stop root
     for program in curl tar gzip; do command -v "$program" >/dev/null 2>&1 || stop need "$program"; done
     fits
-    if [ ! -e "$home/.setup-unfinished" ] && { [ -e "$home/config.yaml" ] || [ -e "$home/.env" ] || [ -e "$home/state.db" ]; }; then
+    # One put together by hand, without the installer, is left alone.
+    if [ ! -e "$home/place.json" ] && [ ! -e "$home/.setup-unfinished" ] && { [ -e "$home/config.yaml" ] || [ -e "$home/.env" ] || [ -e "$home/state.db" ]; }; then
         say ready; exit 3
     fi
     mkdir -p "$home"
 
     say aegia
     find_uv
-    [ -d "$home/aegia-source" ] || unpack "${AEGIA_ARCHIVE:-$SITE/aegia.tar.gz}" "$home/aegia-source"
+    unpack "${AEGIA_ARCHIVE:-$SITE/aegia.tar.gz}" "$home/aegia-source"
 
-    export UV_PYTHON_INSTALL_DIR="${UV_PYTHON_INSTALL_DIR:-$home/python}" AEGIA_SETUP_UV="$uv"
+    export UV_PYTHON_INSTALL_DIR="${UV_PYTHON_INSTALL_DIR:-$home/python}" UV_CACHE_DIR="${UV_CACHE_DIR:-$home/uv-cache}" AEGIA_SETUP_UV="$uv"
     cd "$home"
     exec "$uv" run --quiet --no-project --no-config --python 3.14 "$home/aegia-source/install/bring.py"
 }

@@ -80,16 +80,19 @@ def _code(answer):
 
 
 class Account:
-    """One signed-in ChatGPT account in one private file. A single process at a time renews it."""
+    """One signed-in ChatGPT account in one private file."""
 
     def __init__(self, path, auth=AUTH, api=API):
         self.path, self.auth, self.api = Path(path), auth, api
-        try:
-            self.saved = json.loads(self.path.read_text(encoding="utf-8"))
-        except FileNotFoundError:
-            self.saved = {}
+        self.saved = self._read()
         self._going = None
         self._renewing = asyncio.Lock()
+
+    def _read(self):
+        try:
+            return json.loads(self.path.read_text(encoding="utf-8"))
+        except FileNotFoundError:
+            return {}
 
     @property
     def signed_in(self):
@@ -181,6 +184,9 @@ class Account:
     async def token(self, *, refused=None):
         """A working access token. ``refused`` is one OpenAI has just turned down."""
         async with self._renewing:
+            # The settings page and the door to the model share the file, and a token renewed by one is dead for the other.
+            if (now := self._read()) and now.get("refresh_token") != self.saved.get("refresh_token"):
+                self.saved = now
             if not self.signed_in:
                 raise SignedOut
             now = self.saved["access_token"]
@@ -196,6 +202,9 @@ class Account:
             self._save(**self._tokens({"refresh_token": self.saved["refresh_token"], **answer}))
             return self.saved["access_token"]
         if _code(answer) in OVER:
+            if (now := self._read()).get("refresh_token") not in (None, self.saved["refresh_token"]):
+                self.saved = now
+                return now["access_token"]
             self._save(access_token=None, refresh_token=None)
             raise SignedOut
         raise ClientError(f"HTTP {status}")

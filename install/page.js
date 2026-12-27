@@ -46,7 +46,7 @@ async function speak() {
   lang = answer.lang;
   words = answer.words;
   document.documentElement.lang = answer.written.includes(lang) ? lang : "en";
-  document.title = say("title");
+  document.title = say(state.settings ? "over" : "title");
   document.querySelectorAll("[data-w]").forEach(item => { item.textContent = say(item.dataset.w); });
   $("search").placeholder = say("search");
   $("search").setAttribute("aria-label", say("search"));
@@ -193,10 +193,13 @@ function lines(names) {
   return box;
 }
 
-const steps = () => ["where", ...(saved.telegram ? ["bot"] : []), "brain", "model", ...((state.sources || []).length ? ["move"] : []), "last"];
-const signed = () => saved.access === "chatgpt" ? Boolean(state.plan) : DEVICES[saved.access] ? state.devices?.[saved.access].signed === true
+// What a visit to the settings may lead through. Before there is anything to set, the questions of the setup.
+const GOALS = { over: ["over"], brain: ["brain", "model"], telegram: ["bot"], sure: ["sure"] };
+const steps = () => state.settings ? GOALS[saved.goal] || GOALS.over : ["where", ...(saved.telegram ? ["bot"] : []), "brain", "model", ...((state.sources || []).length ? ["move"] : []), "last"];
+let renew = "";  // the service whose sign-in or key the owner wants to replace
+const signed = () => saved.access !== renew && (saved.access === "chatgpt" ? Boolean(state.plan) : DEVICES[saved.access] ? state.devices?.[saved.access].signed === true
   : KEYS[saved.access] ? state.keys?.includes(saved.access) === true
-  : Boolean(saved.access) && state.key === true;
+  : Boolean(saved.access) && state.key === true);
 
 function goodSum() {
   const sum = amount();
@@ -207,7 +210,7 @@ function goodSum() {
 const ready = {
   where: () => saved.chat || saved.telegram, bot: () => state.owner === true, brain: signed,
   model: () => Boolean(saved.model) && (fixed() ? Boolean(plans?.length) : terms !== null && (free() || goodSum())),
-  move: () => true, last: () => ["where", "bot", "brain", "model"].every(step => !steps().includes(step) || ready[step]()),
+  over: () => true, sure: () => true, move: () => true, last: () => ["where", "bot", "brain", "model"].every(step => !steps().includes(step) || ready[step]()),
 };
 
 function go(step) {
@@ -238,20 +241,102 @@ function drawSummary() {
   }));
 }
 
+function ask(goal, step, more = {}) {
+  keep({ goal, ...more });
+  tell("check-trouble", "");
+  go(step);
+}
+
+function sure(task, how, action, grave = false) {
+  ask("sure", "sure", { sure: { task, how, action, grave } });
+}
+
+const place = name => name === "telegram" ? "Telegram" : say("chat");
+
+function drawOver() {
+  const now = state.settings;
+  const how = now.well === null ? "asking" : now.well ? "well" : "ill";
+  $("well").textContent = say(how);
+  $("well-dot").className = "dot" + (now.well === null ? "" : now.well ? " good" : " bad");
+  tell("well-how", now.well === false ? say(now.back ? "ill_back" : "ill_how") : "");
+  show("over-chat", state.chat && now.well === true);
+  $("over-restart").className = now.well === false ? "" : "quiet";
+  const name = { openrouter: "OpenRouter", chatgpt: "ChatGPT", ...OTHERS }[now.access];
+  $("over-model").textContent = [now.model, name, now.free ? say("cost_free") : now.per_day && say("last_sum", { sum: money(Number(now.per_day)) })].filter(Boolean).join(" · ");
+  $("over-places").replaceChildren(...["aegia_chat", "telegram"].map(id => {
+    const on = id === "telegram" ? state.telegram : state.chat, last = !(state.telegram && state.chat);
+    const row = document.createElement("div"), title = document.createElement("dt"), text = document.createElement("dd"), button = document.createElement("button");
+    title.textContent = place(id); text.textContent = say(on ? "place_on" : "place_off");
+    button.className = "link small"; button.textContent = say(on ? "place_drop" : "place_add");
+    button.onclick = () => on ? sure({ name: "drop", channel: id }, ["drop", { place: place(id) }], "place_drop")
+      : id === "telegram" ? ask("telegram", "bot") : begin("chat");
+    row.append(title, text);
+    if (!on || !last) row.append(button);
+    return row;
+  }));
+  $("over-now").textContent = [say("version_now", { version: now.version }), now.offer && !now.offer.version ? say("version_last") : ""].join(" ");
+  const offered = now.offer?.version;
+  show("over-offer", Boolean(offered));
+  show("over-update", Boolean(offered));
+  show("over-check", !offered);
+  if (offered) {
+    $("offer-name").textContent = say("version_new", { version: offered });
+    tell("offer-news", now.offer.news);
+    $("over-update").textContent = say("update", { version: offered });
+  }
+  show("over-back", Boolean(now.back));
+  $("over-back").textContent = say("version_back", { version: now.back });
+}
+
+function drawSure() {
+  const asked = saved.sure, [key, values] = asked.how;
+  $("sure-name").textContent = say(key + "_sure", values);
+  $("sure-how").textContent = say(key + "_how", values);
+  const removing = asked.task.name === "remove";
+  show("sure-data", removing);
+  if (removing) $("data-keep-how").textContent = say("remove_keep_how", { folder: state.settings.folder });
+}
+
+async function begin(name, body = {}) {
+  await press("next", name === "check" ? "check-trouble" : "failed", () => call("/task/" + name, body));
+  if (name !== "check" && $("failed").hidden) { keep({ goal: "over", step: "over" }); draw(); }
+}
+
+function drawSettings() {
+  const now = state.settings;
+  show("gone", now.removed);
+  show("ask", !now.busy && !now.removed);
+  show("work", now.busy && !now.removed);
+  if (now.removed) return $("gone-how").textContent = say("gone_how");
+  if (now.busy) {
+    tell("work-how", { update: say("work_update"), back: say("work_back"), return: say("work_return") }[now.doing]);
+    return $("steps").replaceChildren(...Object.entries(state.steps).map(([name, mark]) => {
+      const row = document.createElement("li"); row.className = mark;
+      row.textContent = say("step_" + name) + (mark === "now" && now.part !== null ? ` ${now.part} %` : ""); return row; }));
+  }
+  tell("told", now.told && say("told_" + now.told, { version: now.version }));
+  drawOver();
+  if (saved.step === "sure") drawSure();
+}
+
 function draw() {
-  const started = Object.keys(state.steps || {}).length > 0, busy = started && !state.failed && !state.done;
-  show("ask", !busy && !state.done);
-  show("work", started && !state.done);
+  const inside = state.settings, started = Object.keys(state.steps || {}).length > 0, busy = inside ? inside.busy || inside.removed : started && !state.failed && !state.done;
+  if (state.failed || !inside) tell("failed", state.failed);
+  if (inside) drawSettings();
+  else {
+    show("ask", !busy && !state.done);
+    show("work", started && !state.done);
+  }
   show("done", state.done === true);
-  tell("failed", state.failed);
-  $("steps").replaceChildren(...Object.entries(state.steps || {}).map(([name, mark]) => {
+  if (!inside) $("steps").replaceChildren(...Object.entries(state.steps || {}).map(([name, mark]) => {
     const row = document.createElement("li"); row.className = mark; row.textContent = say("step_" + name); return row; }));
   $("count").textContent = "";
   if (state.done) {
     show("done-chat", state.chat);
     show("done-link", state.telegram);
     $("done-link").href = "https://t.me/" + state.bot;
-    $("done-how").textContent = [state.chat && say("done_chat_how"), state.telegram && say("done_telegram_how")].filter(Boolean).join(" ");
+    $("done-how").textContent = [state.chat && say("done_chat_how"), state.telegram && say("done_telegram_how"),
+      state.chat ? say("done_settings_chat") : say("done_settings_icon")].filter(Boolean).join(" ");
     show("logout", state.lingers === false);
     show("missed", state.missed.length > 0);
     $("missed-list").replaceChildren(...state.missed.map(([, name]) => { const row = document.createElement("li"); row.textContent = name; return row; }));
@@ -259,12 +344,12 @@ function draw() {
   }
   if (busy) return;
   const all = steps();
-  if (!all.includes(saved.step) && saved.step !== "help") keep({ step: "where" });
+  if (!all.includes(saved.step) && saved.step !== "help") keep({ step: all[0] });
   // Nobody lands on a later question while an earlier one has lost its answer.
   if (saved.step === "model" && !signed()) keep({ step: "brain" });
-  const step = saved.step, place = all.indexOf(step);
+  const step = saved.step, at = all.indexOf(step);
   document.querySelectorAll(".screen").forEach(item => { item.hidden = item.dataset.step !== step; });
-  $("count").textContent = step === "help" ? "" : say("count", { now: place + 1, all: all.length });
+  $("count").textContent = step === "help" || inside ? "" : say("count", { now: at + 1, all: all.length });
   $("pick-chat").setAttribute("aria-pressed", saved.chat);
   $("pick-telegram").setAttribute("aria-pressed", saved.telegram);
   for (const name of ["chat", "telegram"]) $("pick-" + name).querySelector(".go").textContent = say(saved[name] ? "chosen" : "choose");
@@ -309,6 +394,7 @@ function draw() {
     }
     show("private-box", saved.access !== "nous");
     show("cost-note", priced());
+    show("renew-box", Boolean(inside) || !$("model-trouble").hidden);
     show("usage", saved.access === "chatgpt" && plans?.length !== 0);
     if (plan) show("all-box", false);
     show("ceiling", priced() && Boolean(terms));
@@ -318,9 +404,10 @@ function draw() {
   }
   drawMove();
   if (step === "last") { loadModels(); drawSummary(); }
-  $("back").style.visibility = place || step === "help" ? "visible" : "hidden";
-  show("next", step !== "help");
-  $("next").textContent = say(step === "last" ? "finish" : "next");
+  $("back").style.visibility = at || step === "help" || inside && step !== "over" ? "visible" : "hidden";
+  show("next", step !== "help" && step !== "over");
+  $("next").className = step === "sure" && saved.sure.grave ? "grave" : "";
+  $("next").textContent = say(step === "last" ? "finish" : step === "sure" ? saved.sure.action : inside && at === all.length - 1 ? "save" : "next", { version: inside?.offer?.version || inside?.back });
   $("next").disabled = step !== "help" && !ready[step]();
 }
 
@@ -366,14 +453,33 @@ function drawHelp() {
 
 const title = name => say({ free: "free", router: "pay", chatgpt: "plan", }[name] || name);
 
+let opened = false;
+
+/* The first look at an installed Aegia: open what was asked for and see whether there is something newer. */
+function enter() {
+  opened = true;
+  if (!saved.goal) keep({ goal: "over", step: "over" });
+  $("private").checked = state.settings.private;
+  document.title = say("over");
+  if (location.hash === "#remove") {
+    history.replaceState(null, "", "/");
+    askRemove();
+  }
+  call("/task/check", {}).then(() => call("/state")).then(answer => { state = answer; draw(); }, () => {});
+}
+
+const askRemove = () => sure({ name: "remove" }, ["remove", {}], "remove_go", true);
+
 async function look() {
   let pause = 1500;
   try {
     state = await call("/state");
+    if (state.settings && !opened) enter();
     show("lost", false);
     if (state.bot_trouble) tell("bot-trouble", state.bot_trouble); else if (state.owner || state.bot) tell("bot-trouble", "");
     tell("plan-trouble", state.plan_trouble);
     if (state.key_trouble) tell("key-trouble", state.key_trouble);
+    if (renew && (state.devices[renew]?.code || state.devices[renew]?.trouble)) renew = "";
     // Back from a sign-in that worked: the next question.
     if (saved.leaving && signed()) keep({ leaving: false, step: "model" });
     else if (saved.leaving && (state.plan_trouble || state.key_trouble || state.devices[saved.access]?.trouble)) keep({ leaving: false });
@@ -383,6 +489,7 @@ async function look() {
       if (code) $("bot-qr").src = picture(code);
     }
     draw();
+    if (state.settings?.removed) return;  // the program behind this page is going away too
   } catch {
     if (!state.done) show("lost", true);
     pause = 4000;
@@ -424,18 +531,36 @@ for (const access of ["chatgpt", "pay", "free", ...Object.keys(OTHERS)]) $("brai
   if (!plans?.length) plans = null;
   go("model");
 };
+$("over-restart").onclick = () => begin("restart");
+$("over-check").onclick = () => press("over-check", "check-trouble", () => call("/task/check", {}));
+$("over-update").onclick = () => sure({ name: "update" }, ["update", { version: state.settings.offer.version }], "update");
+$("over-back").onclick = () => sure({ name: "back" }, [state.settings.forgets ? "back_forgets" : "back", { version: state.settings.back,
+  since: state.settings.since ? new Intl.DateTimeFormat(lang, { dateStyle: "long", timeStyle: "short" }).format(state.settings.since * 1000) : "" }], "version_back");
+$("over-remove").onclick = askRemove;
+$("over-brain").onclick = () => {
+  const now = state.settings, access = now.access === "openrouter" ? now.free ? "free" : "pay" : now.access;
+  list = plans = terms = null; loadedPrivate = null;
+  $("amount").value = now.free ? "" : now.per_day;
+  ask("brain", "model", { access, model: now.model, amount: now.free ? "" : now.per_day });
+};
 $("help-open").onclick = () => go("help");
 $("guide-go").onclick = () => { const access = GUIDES[saved.guide].access; go("brain"); $("brain-" + access).click(); };
+$("renew").onclick = () => {
+  renew = saved.access;
+  go("brain");
+  $("brain-" + renew).click();
+};
 $("key-go").onclick = () => press("key-go", "key-trouble", async () => {
   await call("/key", { key: $("key").value });
-  $("key").value = "";
+  $("key").value = renew = "";
+  list = null;
   if (saved.access !== "free") keep({ access: "pay" });
   keep({ step: "model" });
 });
 $("key").onkeydown = event => { if (event.key === "Enter") $("key-go").click(); };
 $("plan-key-go").onclick = () => press("plan-key-go", "plan-key-trouble", async () => {
   await call("/key/" + saved.access, { key: $("plan-key-value").value });
-  $("plan-key-value").value = "";
+  $("plan-key-value").value = renew = "";
   plans = null;
   keep({ step: "model" });
 });
@@ -447,13 +572,20 @@ $("amount").oninput = () => { keep({ amount: $("amount").value }); draw(); };
 $("profile").onchange = () => { profile = $("profile").value; draw(); };
 $("back").onclick = () => {
   if (saved.step === "help") return go("brain");
-  const all = steps(); go(all[all.indexOf(saved.step) - 1]); };
+  const all = steps(), before = all[all.indexOf(saved.step) - 1];
+  before ? go(before) : ask("over", "over");
+};
+const thinking = () => ({ access: fixed() || saved.access === "nous" ? saved.access : "openrouter", model: saved.model, private: $("private").checked,
+  per_day: $("amount").value });
 $("next").onclick = () => {
   const all = steps(), following = all[all.indexOf(saved.step) + 1];
   if (following) return go(following);
+  if (state.settings) {
+    const { name, ...body } = { brain: { name: "brain", ...thinking() }, telegram: { name: "telegram" }, sure: saved.sure?.task }[saved.goal];
+    return begin(name, name === "remove" ? { data: $("data-gone").checked } : body);
+  }
   press("next", "failed", () => call("/finish", {
-    chat: saved.chat, telegram: saved.telegram, access: fixed() || saved.access === "nous" ? saved.access : "openrouter",
-    model: saved.model, private: $("private").checked, per_day: $("amount").value, language: lang,
+    chat: saved.chat, telegram: saved.telegram, ...thinking(), language: lang,
     timezone: Intl.DateTimeFormat().resolvedOptions().timeZone, source: profile, move: KINDS.filter(kind => !unticked.has(kind)) }));
 };
 

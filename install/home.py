@@ -1,7 +1,7 @@
 """Write a new owner's home: settings, sign-ins, guard and spend ceiling. An existing home is never touched."""
 
 import contextlib
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 from decimal import Decimal
 import io
 import json
@@ -20,6 +20,7 @@ from ..core.channels import CHAT
 PACKAGE = Path(__file__).resolve().parents[1]
 UNFINISHED = ".setup-unfinished"
 FIRST_START = ".first-start"
+PLACE = "place.json"  # only a home made by the installer has it, and only such a home is changed or removed from the settings page
 # How Hermes calls each access. "chatgpt" and "nous-portal" are names it keeps for itself.
 ACCESS = {"openrouter": ("openrouter", "chat_completions"), "chatgpt": ("chatgpt-plan", "codex_responses"),
           "nous": ("nous-plan", "chat_completions"), "grok": ("xai-oauth", "codex_responses"),
@@ -67,6 +68,17 @@ class Place:
     openai: str = ""  # rehearsals only
     nous: str = ""  # rehearsals only
     direct: str = ""  # rehearsals only
+
+    def save(self):
+        private(self.home / PLACE, json.dumps({name: value for name, value in asdict(self).items() if name != "home"}) + "\n")
+
+    @classmethod
+    def load(cls, home):
+        """The place of an installed Aegia, or nothing for one put together by hand."""
+        try:
+            return cls(home, **json.loads((home / PLACE).read_text(encoding="utf-8")))
+        except FileNotFoundError:
+            return None
 
 
 def state(home):
@@ -185,6 +197,45 @@ def _pool(key, provider):
             auth_commands._add_api_key_credential(SimpleNamespace(api_key=key, label="aegia"), provider, pool)
 
 
+def _access_known(choice, settings, local):
+    """What Hermes finds in its environment about the model."""
+    known = {"AEGIA_BUDGET_ADAPTER_KEY": local, **({} if choice.access in DIRECT else {"AEGIA_BUDGET_SOURCE": "adapter"})}
+    if choice.access == "openrouter":
+        known["OPENROUTER_BASE_URL"] = settings["model"]["base_url"]
+    if service := direct_plans.KEYS.get(choice.access):
+        known[service.variable] = choice.key
+        if service.address:
+            known[service.address] = settings["model"]["base_url"]
+    return known
+
+
+ACCESS_NAMES = {"AEGIA_BUDGET_SOURCE", "OPENROUTER_BASE_URL",
+                *(name for service in direct_plans.KEYS.values() for name in (service.variable, service.address) if name)}
+
+
+def _channel_known(choice):
+    known = {}
+    if choice.token:
+        known.update(TELEGRAM_BOT_TOKEN=choice.token, TELEGRAM_ALLOWED_USERS=choice.owner, TELEGRAM_HOME_CHANNEL=choice.owner)
+    if choice.chat:
+        known.update(AEGIA_CHAT_ALLOWED_USERS=choice.owner, AEGIA_CHAT_HOME_CHANNEL=choice.owner)
+    return known
+
+
+CHANNEL_NAMES = {name: {f"{prefix}_{rest}" for rest in ("BOT_TOKEN", "ALLOWED_USERS", "HOME_CHANNEL")}
+                 for name, prefix in (("telegram", "TELEGRAM"), (CHAT, "AEGIA_CHAT"))}
+
+
+def _yaml(settings):
+    return yaml.safe_dump(settings, allow_unicode=True, sort_keys=False)
+
+
+def _ceiling(choice):
+    if choice.access not in PRICED:
+        return {"enabled": False}
+    return {"enabled": True, "per_day": f"{choice.per_day.normalize():f}", "on_limit": "stop", "zdr": choice.zdr}
+
+
 def write(choice, place):
     home = place.home
     if state(home) == "ready":
@@ -195,23 +246,11 @@ def write(choice, place):
     key = home / ".secrets" / "adapter.key"
     local = key.read_text().strip() if key.exists() else secrets.token_urlsafe(32)
     private(key, local + "\n")
-    known = {"AEGIA_BUDGET_ADAPTER_KEY": local, **({} if choice.access in DIRECT else {"AEGIA_BUDGET_SOURCE": "adapter"})}
-    ceiling = {"enabled": False, "timezone": choice.timezone}
     if choice.access == "openrouter":
         private(home / ".secrets" / "openrouter.key", choice.key + "\n")
-        known["OPENROUTER_BASE_URL"] = settings["model"]["base_url"]
-    if service := direct_plans.KEYS.get(choice.access):
-        known[service.variable] = choice.key
-        if service.address:
-            known[service.address] = settings["model"]["base_url"]
-    if choice.access in PRICED:
-        ceiling.update(enabled=True, per_day=f"{choice.per_day.normalize():f}", on_limit="stop", zdr=choice.zdr)
-    if choice.token:
-        known.update(TELEGRAM_BOT_TOKEN=choice.token, TELEGRAM_ALLOWED_USERS=choice.owner, TELEGRAM_HOME_CHANNEL=choice.owner)
-    if choice.chat:
-        known.update(AEGIA_CHAT_ALLOWED_USERS=choice.owner, AEGIA_CHAT_HOME_CHANNEL=choice.owner)
+    known = _access_known(choice, settings, local) | _channel_known(choice)
     private(home / ".env", "".join(f"{name}={value}\n" for name, value in known.items()))
-    private(home / "limits.yaml", "limits: " + json.dumps(ceiling) + "\n")
+    private(home / "limits.yaml", "limits: " + json.dumps({"timezone": choice.timezone, **_ceiling(choice)}) + "\n")
     limits.settings(home / "limits.yaml")
     private(home / "reviewer.yaml", yaml.safe_dump(
         {"reviewer": {"enabled": True, "provider": settings["model"]["provider"], "model": choice.model}}, sort_keys=False))
@@ -220,11 +259,105 @@ def write(choice, place):
     shutil.copytree(PACKAGE / "hooks" / "aegia-online", home / "hooks" / "aegia-online", dirs_exist_ok=True,
                     ignore=shutil.ignore_patterns("__pycache__"))
     (home / FIRST_START).touch(mode=0o600)
-    private(home / "config.yaml", yaml.safe_dump(settings, allow_unicode=True, sort_keys=False))
+    place.save()
+    private(home / "config.yaml", _yaml(settings))
     if choice.access == "openrouter":
         _pool(local, "openrouter")
-    if choice.chat:
-        desktop.add_program(home)
+    desktop.add_program(home)
+
+
+# --- Changing what has been set up. Everything the owner or Aegia has added since stays as it is.
+
+
+def read_config(home):
+    return yaml.safe_load((home / "config.yaml").read_text(encoding="utf-8"))
+
+
+def read_env(home):
+    lines = (home / ".env").read_text(encoding="utf-8").splitlines()
+    return dict(line.split("=", 1) for line in lines if "=" in line and not line.lstrip().startswith("#"))
+
+
+def _change_env(home, gone, known):
+    lines = (home / ".env").read_text(encoding="utf-8").splitlines()
+    kept = [line for line in lines if line.split("=", 1)[0].strip() not in {*gone, *known}]
+    private(home / ".env", "".join(line + "\n" for line in [*kept, *(f"{name}={value}" for name, value in known.items())]))
+
+
+def _pilot(settings):
+    return settings["plugins"]["entries"]["aegia"]["settings"]["pilot"]
+
+
+def change_model(choice, place):
+    """Another service, another model or another ceiling."""
+    from ..core import yaml_data
+
+    home, now, new = place.home, read_config(place.home), config(choice, place)
+    router = choice.access == "openrouter"
+    now["model"] = new["model"]
+    now["providers"] = {**{name: route for name, route in (now.get("providers") or {}).items()
+                           if name not in [known for known, _ in ACCESS.values()]}, **new["providers"]}
+    before = {name: slot for name, slot in (now.get("auxiliary") or {}).items() if name != "openrouter_model"}
+    now["auxiliary"] = {**before, **new["auxiliary"]}
+    pilot = _pilot(now)
+    for name in ("plan", "door"):
+        pilot.pop(name, None)
+    pilot.update({name: value for name, value in _pilot(new).items() if name in ("plan", "door")})
+    for tools in now["platform_toolsets"].values():
+        if router and "image_gen" not in tools:
+            tools.append("image_gen")
+        elif not router and "image_gen" in tools:
+            tools.remove("image_gen")
+    if router:
+        private(home / ".secrets" / "openrouter.key", choice.key + "\n")
+    _change_env(home, ACCESS_NAMES, _access_known(choice, new, (home / ".secrets/adapter.key").read_text().strip()))
+    block = yaml_data.loads((home / "limits.yaml").read_text(encoding="utf-8"))["limits"]
+    if router and block.get("models") and choice.model not in block["models"]:
+        block["models"] = [*block["models"], choice.model]  # the owner has just allowed it
+    private(home / "limits.yaml", "limits: " + json.dumps(block | _ceiling(choice), default=str) + "\n")
+    limits.settings(home / "limits.yaml")
+    reviewer = yaml.safe_load((home / "reviewer.yaml").read_text(encoding="utf-8"))
+    reviewer["reviewer"].update(provider=new["model"]["provider"], model=choice.model)
+    private(home / "reviewer.yaml", yaml.safe_dump(reviewer, sort_keys=False))
+    private(home / "config.yaml", _yaml(now))
+    if router:
+        _pool((home / ".secrets/adapter.key").read_text().strip(), "openrouter")
+    _forget_picked_models(home)
+
+
+def _forget_picked_models(home):
+    """A model picked in a conversation belongs to the service of that day."""
+    from gateway.config import load_gateway_config
+    from gateway.session import SessionStore
+
+    settings = load_gateway_config()
+    store = SessionStore(settings.sessions_dir, settings)
+    for entry in store.list_sessions():
+        if entry.model_override:
+            store.set_model_override(entry.session_key, None)
+
+
+def add_channel(name, place, *, token=None, owner=None):
+    """One more place to talk. In the chat the owner stays who they were, so the conversation there goes on."""
+    home, now = place.home, read_config(place.home)
+    pilot = _pilot(now)
+    choice = Choice(model="", chat=name == CHAT, token=token, owner=owner or pilot["owners"][0])
+    new = config(choice, place)
+    now["platforms"][name] = new["platforms"][name]
+    now["platform_toolsets"][name] = list(next(iter(now["platform_toolsets"].values())))
+    pilot["owners"] = list(dict.fromkeys([*pilot["owners"], choice.owner]))
+    _change_env(home, CHANNEL_NAMES[name], _channel_known(choice))
+    private(home / "config.yaml", _yaml(now))
+
+
+def drop_channel(name, place):
+    now = read_config(place.home)
+    if list(now["platforms"]) == [name]:
+        raise ValueError("the last channel")
+    for part in ("platforms", "platform_toolsets"):
+        now[part].pop(name, None)
+    _change_env(place.home, CHANNEL_NAMES[name], {})
+    private(place.home / "config.yaml", _yaml(now))
 
 
 def finished(home):

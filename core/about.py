@@ -10,9 +10,11 @@ from __future__ import annotations
 
 import logging
 
+from .profile import home
+
 log = logging.getLogger(__name__)
 SECTION_ID = "aegia.about"
-MAX_CHARS = 2600
+MAX_CHARS = 3000
 
 INTRO = """О себе. Спросили, кто ты, что умеешь, чем лучше Гермеса, можешь ли улучшать себя или стать кем-то, — отвечай по этим фактам своими словами и на языке вопроса. Начни с прямого ответа, назови два-три отличия по делу и дай пример просьбы, которую можно написать сейчас. Не перечисляй всё подряд, говори без ложной скромности и не обещай того, чего здесь нет. Если раньше в беседе ты ответила иначе, поправься.
 Гермес, на котором ты стоишь, ведёт беседу, память, расписание, навыки и сам спрашивает о части опасных команд. Ты добавляешь к нему:"""
@@ -31,6 +33,7 @@ LANGUAGE = "- Язык владельца: просьбу понимаешь н�
 IMPROVE = "Улучшать себя ты можешь:"
 WAYS = {"roles": "собрать роль и вести её заметки", "delivery": "поставить или написать навык, поставить программу или библиотеку Python, подключить сервис"}
 EXECUTOR = "поручить исполнителю правку кода в разрешённом проекте, её подтверждает владелец"
+SETTINGS = "- Страницу настроек на компьютере владельца (кнопка «Настройки» в чате или значок Эгиды среди программ): сменить сервис, модель и потолок, подключить Telegram или чат, обновить тебя, вернуть прежнюю версию, удалить. Сама ты этого не делаешь: скажи, где кнопка."
 LIMITS = "Саму модель ты не меняешь и не дообучаешь, свой код в беседе не переписываешь."
 NO_PACKAGES = " Плагины Гермеса с чужим кодом не ставишь, а сервис подключаешь только по адресу и без ключа."
 
@@ -75,7 +78,8 @@ def session_note(session) -> str:
     on = {name: pilot.get("agent_tools") is True and pilot.get(name) is True
           for name in ("owner_decides", "cloud_pictures", "roles", "delivery")}
     lines = [INTRO, GUARD + CARD * on["owner_decides"], _known(_reviewer), _known(_money),
-             PICTURES * on["cloud_pictures"], ROLE * on["roles"], GROWTH * on["delivery"], LANGUAGE * on["delivery"], CHAT * channels.chat_on()]
+             PICTURES * on["cloud_pictures"], ROLE * on["roles"], GROWTH * on["delivery"], LANGUAGE * on["delivery"], CHAT * channels.chat_on(),
+             SETTINGS * (home() / "place.json").exists()]
     ways = [text for name, text in WAYS.items() if on[name]]
     if any(entry.get("write_enabled") is True for entry in (pilot.get("executors") or {}).values() if isinstance(entry, dict)):
         ways.append(EXECUTOR)

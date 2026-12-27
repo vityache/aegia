@@ -62,8 +62,8 @@ def folder():
     return Path.home() / ".config" / "systemd" / "user"
 
 
-def systemctl(*words, check=True):
-    return subprocess.run(["systemctl", "--user", *words], check=check, capture_output=True, text=True, timeout=120)
+def systemctl(*words, check=True, timeout=120):
+    return subprocess.run(["systemctl", "--user", *words], check=check, capture_output=True, text=True, timeout=timeout)
 
 
 def _settings(place):
@@ -108,6 +108,31 @@ def _until(check, failed, seconds, *why):
 
 def _unit_failed(unit):
     return lambda: systemctl("is-failed", unit, check=False).stdout.strip() == "failed"
+
+
+def running(place):
+    """Whether the model can be asked and every channel is connected right now."""
+    pid = _main_pid() if SYSTEMD else keeper.state(place.home).get("gateway")
+    return bool(pid) and keeper.answers(f"http://127.0.0.1:{place.port}/health/paid") and _connected(place, pid)
+
+
+def stop(place):
+    if SYSTEMD:
+        systemctl("stop", GATEWAY, ADAPTER, check=False, timeout=960)  # she may be finishing a long errand
+    else:
+        keeper.stop(place.home)
+
+
+def remove(place):
+    """Nothing starts her any more."""
+    stop(place)
+    if not SYSTEMD:
+        keeper.forget()
+        return
+    systemctl("disable", GATEWAY, check=False)
+    for name in (GATEWAY, ADAPTER):
+        (folder() / name).unlink(missing_ok=True)
+    systemctl("daemon-reload", check=False)
 
 
 def start(place, seconds=120):

@@ -10,6 +10,7 @@ import asyncio
 import json
 import os
 from pathlib import Path
+import re
 import subprocess
 import sys
 import threading
@@ -21,6 +22,7 @@ import rehearse_install as rehearsal
 
 ROOT, WINDOWS = Path(__file__).resolve().parents[1], sys.platform == "win32"
 PORT = 8799
+LINK = r"http://127\.0\.0\.1:\d+/\?k=[\w-]+"
 
 
 def picture(path):
@@ -96,6 +98,24 @@ def in_place(home):
                         Path.home() / "Applications/Aegia.app/Contents/Info.plist"], check=True)
 
 
+def out_of_place():
+    """Nothing starts her and nothing shows her any more."""
+    if WINDOWS:
+        import winreg
+
+        for branch, name in ((r"Software\Microsoft\Windows\CurrentVersion\Run", "Aegia"), (r"Software\Microsoft\Windows\CurrentVersion\Uninstall\Aegia", "DisplayName")):
+            try:
+                with winreg.OpenKey(winreg.HKEY_CURRENT_USER, branch) as key:
+                    raise AssertionError(winreg.QueryValueEx(key, name))
+            except FileNotFoundError:
+                pass
+        left = [Path(os.environ["APPDATA"], "Microsoft/Windows/Start Menu/Programs/Aegia.lnk"), Path.home() / "Desktop/Aegia.lnk"]
+    else:
+        assert subprocess.run(["launchctl", "print", f"gui/{os.getuid()}/dev.aegia.keeper"], capture_output=True).returncode
+        left = [Path.home() / "Library/LaunchAgents/dev.aegia.keeper.plist", Path.home() / "Applications/Aegia.app"]
+    assert not [path for path in left if path.exists()], left
+
+
 def main():
     if os.environ.get("GITHUB_ACTIONS") != "true":
         raise SystemExit("This one is only for a computer that is thrown away afterwards.")
@@ -127,12 +147,24 @@ def main():
         print("Starts at sign-in, has its icon", flush=True)
         rehearsal.survives_a_fall(home)
         print("Came back after both programs were killed, stopped cleanly", flush=True)
-        if not WINDOWS:
-            again = subprocess.run(command, env=env, capture_output=True, text=True, timeout=60)
-            assert again.returncode == 3, again.stdout + again.stderr
-        errors = (home / "logs/errors.log").read_text(encoding="utf-8")
-        assert " ERROR " not in errors and "continuing without it" not in errors, errors
-        print("No errors in her log")
+        rehearsal.no_errors(home)
+        print("No errors in her log", flush=True)
+        rehearsal.site(folder, given.with_name("aegia.tar.gz"))
+        before = set(re.findall(LINK, opened()))
+
+        async def anew():
+            again = subprocess.Popen(command, env=env, stdout=(folder / "again.log").open("w"), stderr=subprocess.STDOUT)
+
+            async def link():
+                shown = opened() if WINDOWS else (folder / "again.log").read_text(encoding="utf-8")
+                fresh = [one for one in re.findall(LINK, shown) if one not in before]
+                assert fresh or again.poll() in (None, 0), (folder / "again.log").read_text(encoding="utf-8")
+                return fresh and fresh[-1]
+            return await rehearsal.until(link, 600, "the installer did not open her page again")
+
+        asyncio.run(rehearsal.afterwards(home, folder / "site", PORT + 1, env, anew, print))
+        out_of_place()
+        print("Nothing of her is left", flush=True)
     except BaseException:
         where_it_stands(folder, home)
         raise

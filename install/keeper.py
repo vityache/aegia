@@ -103,12 +103,25 @@ class Child:
             self.process.wait(10)
 
 
+def _words(process):
+    import psutil
+
+    try:
+        return process.cmdline()
+    except psutil.Error:
+        return []
+
+
 def _kill_tree(pid):
     import psutil
 
     try:
         top = psutil.Process(pid)
         family = [*top.children(recursive=True), top]
+        # The settings page is opened from the chat and may be the one who has asked for this stop.
+        pages = [process for process in family[:-1] if "aegia_plugin.install" in _words(process)]
+        spared = {process.pid for page in pages for process in (page, *page.children(recursive=True))}
+        family = [process for process in family if process.pid not in spared]
     except psutil.NoSuchProcess:
         return
     for process in family:

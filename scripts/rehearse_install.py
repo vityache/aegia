@@ -10,10 +10,14 @@ The one-command installer itself is run, the page is filled in over HTTP like a 
 With "keeper" at the end Aegia is kept running the way it is done on a Mac and on Windows, without systemd,
 and the installer speaks to a window as on Windows.
 
+"chat" goes on after the installation: an update from a site on this computer, the way back, another service,
+removal, another installation over the data that stayed, and removal for good.
+
 Usage: rehearse_install.py <empty folder with a short path> telegram|chat|nous|mistral|zai [port] [keeper]
 """
 
 import asyncio
+from contextlib import asynccontextmanager
 import json
 import os
 from pathlib import Path
@@ -24,6 +28,7 @@ import time
 
 from aiohttp import ClientSession, CookieJar
 
+sys.path.insert(0, str(Path(__file__).parent))
 ROOT = Path(__file__).resolve().parents[1]
 TOKEN = "1234567:AAEstandonlystandonlystandonlystand0"
 ANSWER = "Проверка стенда завершена"
@@ -112,39 +117,182 @@ async def drive(home, fake, shown, way):
         await until(lambda: said(ANSWER), 60, "no answer in the chat")
 
 
-async def talk(link, post, fake):
+class Talk:
     """The browser's part in the chat itself, by its real name."""
-    from yarl import URL
 
-    link = URL(link)
-    here, named = f"http://127.0.0.1:{link.port}", {"Host": f"{link.host}:{link.port}"}
-    async with ClientSession() as browser:
-        async with browser.get(here + link.path_qs, headers=named, allow_redirects=False) as answer:
-            named["Cookie"] = "; ".join(f"{name}={cookie.value}" for name, cookie in answer.cookies.items())
+    def __init__(self, link):
+        from yarl import URL
 
-        async def heard():
-            async with browser.get(here + "/start", headers=named) as answer:
-                return [row for row in (await answer.json())["messages"] if not row["mine"]]
+        self.link = URL(link)
+        self.here, self.named = f"http://127.0.0.1:{self.link.port}", {"Host": f"{self.link.host}:{self.link.port}"}
 
-        async def said(text, times=1):
-            return sum(text in row["text"] for row in await heard()) >= times
+    async def __aenter__(self):
+        self.browser = ClientSession()
+        async with self.browser.get(self.here + self.link.path_qs, headers=self.named, allow_redirects=False) as answer:
+            self.named["Cookie"] = "; ".join(f"{name}={cookie.value}" for name, cookie in answer.cookies.items())
+        return self
 
-        async def send(path, **body):
-            async with browser.post(here + path, headers={**named, "Origin": f"http://{named['Host']}"}, **body) as answer:
-                assert answer.status == 200, await answer.text()
+    async def __aexit__(self, *_):
+        await self.browser.close()
 
+    async def heard(self):
+        async with self.browser.get(self.here + "/start", headers=self.named) as answer:
+            return [row for row in (await answer.json())["messages"] if not row["mine"]]
+
+    async def answers(self):
+        return sum(ANSWER in row["text"] for row in await self.heard())
+
+    async def send(self, path, **body):
+        async with self.browser.post(self.here + path, headers={**self.named, "Origin": f"http://{self.named['Host']}"}, **body) as answer:
+            assert answer.status == 200, await answer.text()
+            return await answer.json()
+
+    async def say(self, text):
+        """Something is said and answered."""
+        before = await self.answers()
+
+        async def more():
+            return await self.answers() > before
+        await self.send("/message", data={"text": text})
+        await until(more, 60, "no answer in the chat")
+
+
+async def talk(link, post, fake):
+    async with Talk(link) as chat:
         async def card():
-            return next((row for row in await heard() if row.get("card")), None)
+            return next((row for row in await chat.heard() if row.get("card")), None)
 
-        assert await said("Soy Aegia"), "no greeting"
-        await send("/message", data={"text": "Buenos días"})
-        await until(lambda: said(ANSWER), 60, "no answer in the chat")
+        async def twice():
+            return await chat.answers() >= 2
+
+        assert any("Soy Aegia" in row["text"] for row in await chat.heard()), "no greeting"
+        await chat.say("Buenos días")
         # The stand's model is no reviewer, so the step comes to the owner as a card.
         await post("/ctl/model-choices", [{"name": "terminal", "args": {"command": "mkdir ~/rehearsal"}}], fake)
-        await send("/message", data={"text": "Crea una carpeta"})
+        await chat.send("/message", data={"text": "Crea una carpeta"})
         asked = await until(card, 60, "no card in the chat")
-        await send("/press", json={"id": asked["id"], "picked": [asked["card"]["buttons"][0][0]]})
-        await until(lambda: said(ANSWER, 2), 60, "no answer after the card")
+        await chat.send("/press", json={"id": asked["id"], "picked": [asked["card"]["buttons"][0][0]]})
+        await until(twice, 60, "no answer after the card")
+
+
+# --- What comes after the installation
+
+
+def site(folder, archive):
+    """The same Aegia under a higher number, as the site would offer her."""
+    import tarfile
+
+    import latest
+
+    with tarfile.open(archive) as packed:
+        packed.extractall(folder / "newer", filter="data")
+    for name in ("pyproject.toml", "plugin.yaml"):
+        path = folder / "newer/aegia" / name
+        path.write_bytes(re.sub(rb"(?m)^(version(?: = |: )\"?)[\d.]+", rb"\g<1>9.0.0", path.read_bytes(), count=1))
+    with tarfile.open(folder / "newer.tar.gz", "w:gz") as packed:
+        packed.add(folder / "newer/aegia", "aegia")
+    latest.publish(folder / "newer.tar.gz", folder / "site", "9.0.0", {"es": "Más rápida."})
+
+
+async def afterwards(home, public_folder, port, env, install, tell=print):
+    """Update, go back, change the service, remove, install again, remove for good. Every step ends with a word from her.
+
+    ``install`` starts the installer once more and gives the address its page has.
+    """
+    from aiohttp import web
+
+    began = time.monotonic()
+    python = Path(os.path.realpath(home / "venv"), "Scripts/python.exe" if sys.platform == "win32" else "bin/python")
+    public = web.Application()
+    public.router.add_static("/", public_folder)
+    runner = web.AppRunner(public)
+    await runner.setup()
+    await web.TCPSite(runner, "127.0.0.1", port).start()
+    env = {**env, "AEGIA_SITE": f"http://127.0.0.1:{port}"}
+    done = lambda text: tell(f"  {text}: {time.monotonic() - began:.0f} s", flush=True)
+
+    @asynccontextmanager
+    async def page(link):
+        origin = link.split("/?")[0]
+        async with ClientSession(cookie_jar=CookieJar(unsafe=True)) as browser:
+            async def call(path, body=None):
+                how = browser.get(origin + path) if body is None else browser.post(origin + path, json=body, headers={"Origin": origin})
+                async with how as answer:
+                    text = await answer.text()
+                    assert answer.status == 200, (path, text)
+                    return json.loads(text)
+
+            async def rest():
+                now = await call("/state")
+                return None if now["settings"]["busy"] else now
+
+            async def do(name, body=None, version="0.1.0"):
+                await call("/task/" + name, body or {})
+                now = await until(rest, 400, name + " did not end")
+                assert not now["failed"] and now["settings"]["told"] == name, now
+                assert now["settings"]["version"] == version, now
+                return now
+
+            async def word(text):
+                async with browser.get(origin + "/chat", allow_redirects=False) as answer:
+                    assert answer.status == 303, await answer.text()
+                    async with Talk(answer.headers["Location"]) as chat:
+                        await chat.say(text)
+                        assert any("Soy Aegia" in row["text"] for row in await chat.heard()), "the conversation is gone"
+            await (await browser.get(link)).read()
+            yield call, rest, do, word
+
+    async def settings():
+        process = await asyncio.create_subprocess_exec(str(python), "-X", "utf8", "-m", "aegia_plugin.install", "--link", env=env,
+                                                       cwd=home.parent, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE)
+        return (await asyncio.wait_for(process.stdout.readline(), 60)).decode().strip()
+
+    try:
+        link = await settings()
+        assert link == await settings(), "a second page was opened"
+        async with page(link) as (call, rest, do, word):
+            await do("restart")
+            now = await call("/state")
+            assert now["settings"]["well"] and now["settings"]["access"] == "chatgpt", now
+            await call("/task/check", {})
+            await do("update", version="9.0.0")
+            await word("¿Sigues ahí?")
+            done("updated and answered")
+            await do("back")
+            await word("¿Y ahora?")
+            done("went back and answered")
+            await call("/key/mistral", {"key": "stand-only-plan-key-nothing-real"})
+            model = (await call("/mistral/models"))["models"][0]["id"]
+            await do("brain", {"access": "mistral", "model": model})
+            await word("¿Con qué piensas?")
+            done("changed the service and answered")
+            await call("/task/remove", {"data": False})
+            now = await until(rest, 120, "the removal did not end")
+            assert now["settings"]["removed"], now
+        await until(lambda: gone(home / "versions", python), 120, "the program was not removed")
+        assert (home / "config.yaml").exists() and (home / "state.db").exists() and not (home / "keeper.state").exists()
+        done("removed, the data stayed")
+        async with page(await install()) as (call, rest, do, word):
+            now = await until(rest, 200, "she did not come back")
+            assert not now["failed"] and now["settings"]["told"] == "return" and now["settings"]["access"] == "mistral", now
+            await word("¿Te acuerdas de mí?")
+            done("installed again and answered")
+            no_errors(home)
+            await call("/task/remove", {"data": True})
+            await until(rest, 120, "the removal did not end")
+        await until(lambda: gone(home), 120, "her folder was not removed")
+        done("removed for good")
+    finally:
+        await runner.cleanup()
+
+
+def no_errors(home):
+    errors = (home / "logs/errors.log").read_text(encoding="utf-8")
+    assert " ERROR " not in errors and "continuing without it" not in errors, errors
+
+
+async def gone(*paths):
+    return not any(os.path.lexists(path) for path in paths)
 
 
 async def owner(state):
@@ -227,23 +375,37 @@ def main():
         while subprocess.run(["systemctl", "--user", "show-environment"], env=env, capture_output=True).returncode:
             time.sleep(0.2)
         started = time.monotonic()
-        install = child("install.log", ["sh", ROOT / "scripts/install.sh"], {
+        more = {
             "UV_CACHE_DIR": f"{real}/.cache/uv", "UV_OFFLINE": "1", "UV_PYTHON_INSTALL_DIR": f"{real}/.local/share/uv/python",
             "AEGIA_ARCHIVE": f"{folder}/aegia.tar.gz", "AEGIA_HERMES_ARCHIVE": f"{folder}/hermes.tar.gz",
             **({"AEGIA_SETUP_KEEPER": "1", "AEGIA_SETUP_WINDOW": "1"} if kept else {}), "AEGIA_SETUP_TELEGRAM": fake, "AEGIA_SETUP_OPENROUTER": fake + "/llm/v1", "AEGIA_SETUP_SIGN_IN": fake + "/stand-auth",
-            "AEGIA_SETUP_OPENAI": fake, "AEGIA_SETUP_NOUS": fake, "AEGIA_SETUP_DIRECT": fake + "/direct/v1"})
+            "AEGIA_SETUP_OPENAI": fake, "AEGIA_SETUP_NOUS": fake, "AEGIA_SETUP_DIRECT": fake + "/direct/v1"}
+        install = child("install.log", ["sh", ROOT / "scripts/install.sh"], more)
+        given = {**env, **more}
         asyncio.run(drive(home, fake, log.read_text, way))
         assert install.wait(timeout=60) == 0, log.read_text()
         if kept:
             marks = [line for line in log.read_text().splitlines() if line.startswith("@")]
             assert marks == ["@step 2", "@step 3", "@done 1"], marks
             survives_a_fall(home / ".aegia")
-        again = subprocess.run(["sh", ROOT / "scripts/install.sh"], env=env, capture_output=True, text=True, timeout=20)
-        assert again.returncode == 3, again.stdout + again.stderr
+        elif way != "telegram":  # without a chat it is the settings page, and that one stays open
+            again = subprocess.run(["sh", ROOT / "scripts/install.sh"], env=given, capture_output=True, text=True, timeout=60)
+            assert again.returncode == 0 and "http://aegia.localhost:" in again.stdout, again.stdout + again.stderr
+        no_errors(home / ".aegia")
+        print(f"Installed, greeted, answered. {time.monotonic() - started:.0f} s. Logs: {folder}", flush=True)
+        if way == "chat":
+            async def anew():
+                process = child("again.log", ["sh", ROOT / "scripts/install.sh"], more)
+
+                async def link():
+                    assert process.poll() is None, (folder / "again.log").read_text()
+                    found = re.search(r"http://127\.0\.0\.1:\d+/\?k=[\w-]+", (folder / "again.log").read_text())
+                    return found and found[0]
+                return await until(link, 300, "the installer did not open her page again")
+
+            site(folder, folder / "aegia.tar.gz")
+            asyncio.run(afterwards(home / ".aegia", folder / "site", port + 1, given, anew))
         assert {path: path.read_bytes() for path in before} == before, "the old Hermes changed"
-        errors = (home / ".aegia/logs/errors.log").read_text()
-        assert " ERROR " not in errors and "continuing without it" not in errors, errors
-        print(f"Installed, greeted, answered. {time.monotonic() - started:.0f} s. Logs: {folder}")
     finally:
         if kept and (home / ".aegia/venv").exists():
             in_home(home / ".aegia", "keeper.stop(home)")

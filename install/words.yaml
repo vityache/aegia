@@ -181,6 +181,14 @@ page_done_telegram_how:
   ru: "В Telegram она вам уже написала."
   en: "She has already written to you in Telegram."
   es: "Ya le ha escrito en Telegram."
+page_done_settings_chat:
+  ru: "Сменить модель, обновить или удалить Эгиду можно кнопкой «Настройки» в чате."
+  en: "To change the model, update or remove Aegia, press Settings in the chat."
+  es: "Para cambiar el modelo, actualizar o quitar Aegia, pulse «Ajustes» en el chat."
+page_done_settings_icon:
+  ru: "Сменить модель, обновить или удалить Эгиду можно через значок «Эгида» среди программ этого компьютера."
+  en: "To change the model, update or remove Aegia, open the Aegia icon among the programs of this computer."
+  es: "Para cambiar el modelo, actualizar o quitar Aegia, abra el icono Aegia entre los programas de este equipo."
 page_untranslated:
   ru: "Эта страница пока без перевода. Сама Эгида будет говорить на выбранном языке."
   en: "This page has no translation yet. Aegia herself will speak the language you picked."
@@ -596,3 +604,137 @@ trouble_plan_unreachable:
   ru: "{service} не отвечает. Попробуйте ещё раз немного позже."
   en: "{service} does not answer. Try again a little later."
   es: "{service} no responde. Inténtelo un poco más tarde."
+
+# --- The settings page of an Aegia that is already here
+this_language: {ru: ru, en: en, es: es}
+page_over: {ru: "Настройки Эгиды", en: "Aegia settings", es: "Ajustes de Aegia"}
+page_asking: {ru: "Проверяю, как она…", en: "Checking how she is…", es: "Comprobando cómo está…"}
+page_well: {ru: "Эгида работает", en: "Aegia is running", es: "Aegia está en marcha"}
+page_ill: {ru: "Эгида не отвечает", en: "Aegia is not answering", es: "Aegia no responde"}
+page_ill_how:
+  ru: "Нажмите «Запустить заново». Беседы и память на месте."
+  en: "Press Start again. Your conversations and memory are safe."
+  es: "Pulse «Reiniciar». Sus conversaciones y su memoria siguen ahí."
+page_ill_back:
+  ru: "Нажмите «Запустить заново». Если не поможет, верните прежнюю версию ниже. Беседы и память на месте."
+  en: "Press Start again. If that does not help, go back to the previous version below. Your conversations and memory are safe."
+  es: "Pulse «Reiniciar». Si no ayuda, vuelva abajo a la versión anterior. Sus conversaciones y su memoria siguen ahí."
+page_restart: {ru: "Запустить заново", en: "Start again", es: "Reiniciar"}
+page_renew: {ru: "Войти заново или сменить ключ", en: "Sign in again or change the key", es: "Volver a entrar o cambiar la clave"}
+page_over_brain: {ru: "Чем она думает", en: "What she thinks with", es: "Con qué piensa"}
+page_over_where: {ru: "Где вы разговариваете", en: "Where you talk", es: "Dónde hablan"}
+page_over_version: {ru: "Версия", en: "Version", es: "Versión"}
+page_place_on: {ru: "подключён", en: "connected", es: "conectado"}
+page_place_off: {ru: "не подключён", en: "not connected", es: "sin conectar"}
+page_place_add: {ru: "Подключить", en: "Connect", es: "Conectar"}
+page_place_drop: {ru: "Отключить", en: "Disconnect", es: "Desconectar"}
+page_version_now: {ru: "Сейчас {version}.", en: "Now {version}.", es: "Ahora {version}."}
+page_version_last: {ru: "Это последняя.", en: "This is the latest one.", es: "Es la última."}
+page_version_new: {ru: "Вышла версия {version}", en: "Version {version} is out", es: "Ya está la versión {version}"}
+page_version_back: {ru: "Вернуть {version}", en: "Go back to {version}", es: "Volver a {version}"}
+page_check: {ru: "Проверить обновление", en: "Check for an update", es: "Buscar actualización"}
+page_update: {ru: "Обновить до {version}", en: "Update to {version}", es: "Actualizar a {version}"}
+page_save: {ru: "Сохранить", en: "Save", es: "Guardar"}
+page_remove: {ru: "Удалить Эгиду с этого компьютера", en: "Remove Aegia from this computer", es: "Quitar Aegia de este equipo"}
+page_remove_go: {ru: "Удалить", en: "Remove", es: "Quitar"}
+page_update_sure: {ru: "Обновить до {version}?", en: "Update to {version}?", es: "¿Actualizar a {version}?"}
+page_update_how:
+  ru: "Новая версия готовится рядом, пока Эгида работает. Потом она остановится примерно на минуту. Беседы, память и настройки останутся. Если новая версия не запустится, прежняя вернётся сама."
+  en: "The new version is prepared while Aegia goes on working. Then she stops for about a minute. Your conversations, memory and settings stay. If the new version does not start, the previous one comes back by itself."
+  es: "La versión nueva se prepara mientras Aegia sigue trabajando. Luego se detiene cerca de un minuto. Las conversaciones, la memoria y los ajustes se conservan. Si la versión nueva no arranca, la anterior vuelve sola."
+page_back_sure: {ru: "Вернуть версию {version}?", en: "Go back to version {version}?", es: "¿Volver a la versión {version}?"}
+page_back_how:
+  ru: "Эгида остановится примерно на минуту. Беседы, память и настройки останутся. Обновиться снова можно будет здесь же."
+  en: "Aegia stops for about a minute. Your conversations, memory and settings stay. You can update again right here."
+  es: "Aegia se detendrá cerca de un minuto. Las conversaciones, la memoria y los ajustes se conservan. Podrá actualizar de nuevo aquí mismo."
+page_back_forgets_sure: {ru: "Вернуть версию {version}?", en: "Go back to version {version}?", es: "¿Volver a la versión {version}?"}
+page_back_forgets_how:
+  ru: "Прежняя версия не прочитает того, что записано после обновления. Беседы, память и настройки станут такими, какими были до него ({since}). Всё новое не удалится, оно останется на компьютере отдельной копией."
+  en: "The previous version cannot read what was written after the update. Conversations, memory and settings go back to how they were before it ({since}). Nothing new is deleted: it stays on this computer as a separate copy."
+  es: "La versión anterior no puede leer lo escrito tras la actualización. Las conversaciones, la memoria y los ajustes volverán a como estaban antes ({since}). Lo nuevo no se borra: queda en este equipo como copia aparte."
+page_drop_sure: {ru: "Отключить {place}?", en: "Disconnect {place}?", es: "¿Desconectar {place}?"}
+page_drop_how:
+  ru: "Эгида перестанет писать и отвечать там. Прежние сообщения останутся. Подключить снова можно здесь же."
+  en: "Aegia will stop writing and answering there. Earlier messages stay. You can connect it again right here."
+  es: "Aegia dejará de escribir y responder ahí. Los mensajes anteriores se conservan. Puede volver a conectarlo aquí mismo."
+page_remove_sure: {ru: "Удалить Эгиду?", en: "Remove Aegia?", es: "¿Quitar Aegia?"}
+page_remove_how:
+  ru: "Она остановится, исчезнет из списка программ и больше не запустится сама. Решите, что сделать с вашими данными."
+  en: "She stops, leaves your list of programs and no longer starts by herself. Decide what happens to your data."
+  es: "Se detendrá, saldrá de la lista de programas y ya no se iniciará sola. Decida qué hacer con sus datos."
+page_remove_keep: {ru: "Сохранить мои беседы, память и настройки", en: "Keep my conversations, memory and settings", es: "Conservar mis conversaciones, memoria y ajustes"}
+page_remove_keep_how:
+  ru: "Они останутся в папке {folder}. Поставите Эгиду снова — она продолжит с того же места."
+  en: "They stay in the folder {folder}. If you install Aegia again, she goes on from the same place."
+  es: "Quedarán en la carpeta {folder}. Si vuelve a instalar Aegia, seguirá desde el mismo punto."
+page_remove_all: {ru: "Удалить всё вместе с данными", en: "Remove everything, my data too", es: "Quitarlo todo, también mis datos"}
+page_remove_all_how:
+  ru: "Беседы, память, роли, ключи и копии. Вернуть их будет нельзя."
+  en: "Conversations, memory, roles, keys and copies. They cannot be brought back."
+  es: "Conversaciones, memoria, funciones, claves y copias. No se podrán recuperar."
+page_remove_outside:
+  ru: "Подписка и ключ на сайте сервиса, а также бот в Telegram остаются вашими. Если они больше не нужны, отмените их там."
+  en: "Your plan or key on the service's site and your Telegram bot stay yours. If you no longer need them, cancel them there."
+  es: "La suscripción o la clave en el sitio del servicio y su bot de Telegram siguen siendo suyos. Si ya no los necesita, cancélelos allí."
+page_gone: {ru: "Эгида удалена", en: "Aegia has been removed", es: "Aegia se ha quitado"}
+page_gone_how: {ru: "Эту страницу можно закрыть.", en: "You can close this page.", es: "Puede cerrar esta página."}
+page_work_update:
+  ru: "Обновляю. Страницу можно закрыть, работа не прервётся."
+  en: "Updating. You can close this page, the work goes on."
+  es: "Actualizando. Puede cerrar esta página, el trabajo continúa."
+page_work_back: {ru: "Возвращаю прежнюю версию.", en: "Going back to the previous version.", es: "Volviendo a la versión anterior."}
+page_work_return:
+  ru: "Нашла ваши беседы, память и настройки. Возвращаюсь к работе."
+  en: "I found your conversations, memory and settings. Getting back to work."
+  es: "He encontrado sus conversaciones, memoria y ajustes. Vuelvo al trabajo."
+page_step_download: {ru: "Скачиваю новую версию", en: "Downloading the new version", es: "Descargando la versión nueva"}
+page_step_build: {ru: "Готовлю её рядом с прежней", en: "Preparing it beside the current one", es: "Preparándola junto a la actual"}
+page_step_switch: {ru: "Сохраняю копию данных, запускаю и проверяю связь", en: "Saving a copy of your data, starting and checking the connection", es: "Guardando una copia de sus datos, iniciando y comprobando la conexión"}
+page_step_stop: {ru: "Останавливаю Эгиду", en: "Stopping Aegia", es: "Deteniendo Aegia"}
+page_step_files: {ru: "Удаляю программу", en: "Removing the program", es: "Quitando el programa"}
+page_told_restart: {ru: "Эгида запущена заново.", en: "Aegia has been started again.", es: "Aegia se ha reiniciado."}
+page_told_brain: {ru: "Готово: теперь она думает по-новому.", en: "Done: she now thinks with your new choice.", es: "Listo: ahora piensa con su nueva elección."}
+page_told_telegram: {ru: "Telegram подключён, она вам там написала.", en: "Telegram is connected, she has written to you there.", es: "Telegram está conectado, ya le ha escrito ahí."}
+page_told_chat: {ru: "Чат в браузере подключён.", en: "The browser chat is connected.", es: "El chat del navegador está conectado."}
+page_told_drop: {ru: "Отключено.", en: "Disconnected.", es: "Desconectado."}
+page_told_update: {ru: "Готово, работает версия {version}.", en: "Done, version {version} is running.", es: "Listo, funciona la versión {version}."}
+page_told_back: {ru: "Вернулась версия {version}.", en: "Version {version} is back.", es: "Ha vuelto la versión {version}."}
+page_told_return: {ru: "Эгида снова с вами, ваши данные на месте.", en: "Aegia is back, your data is in place.", es: "Aegia ha vuelto y sus datos siguen ahí."}
+hello_here:
+  ru: "Здравствуйте, это Эгида. Теперь со мной можно говорить и здесь."
+  en: "Hello, this is Aegia. You can talk to me here too now."
+  es: "Hola, soy Aegia. Ahora también puede hablar conmigo aquí."
+trouble_busy: {ru: "Подождите, я ещё заканчиваю прошлое действие.", en: "Please wait, the previous change is still going on.", es: "Espere, el cambio anterior todavía no ha terminado."}
+trouble_page_old: {ru: "Эта страница устарела. Откройте настройки заново.", en: "This page is out of date. Open the settings again.", es: "Esta página ya no sirve. Abra los ajustes otra vez."}
+trouble_update_unknown:
+  ru: "Сейчас не получается узнать о новой версии. Попробуйте позже."
+  en: "The latest version cannot be checked right now. Try again later."
+  es: "Ahora no se puede consultar la última versión. Inténtelo más tarde."
+trouble_update_net:
+  ru: "Не получилось скачать. Проверьте интернет и нажмите ещё раз. Эгида работает как прежде."
+  en: "The download did not work. Check the internet and press again. Aegia works as before."
+  es: "No se pudo descargar. Compruebe Internet y pulse otra vez. Aegia sigue como antes."
+trouble_update_space:
+  ru: "Не хватает места на диске, нужно до 4 ГБ. Освободите место и нажмите ещё раз. Эгида работает как прежде."
+  en: "There is not enough disk space, up to 4 GB is needed. Free some and press again. Aegia works as before."
+  es: "Falta espacio en el disco, se necesitan hasta 4 GB. Libere espacio y pulse otra vez. Aegia sigue como antes."
+trouble_update_build:
+  ru: "Новая версия не собралась, причина записана в файле setup.log в папке .aegia. Эгида работает как прежде."
+  en: "The new version could not be prepared; the reason is in the file setup.log in the .aegia folder. Aegia works as before."
+  es: "No se pudo preparar la versión nueva; el motivo está en el archivo setup.log de la carpeta .aegia. Aegia sigue como antes."
+trouble_update_undone:
+  ru: "Другая версия не запустилась, и я вернула прежнюю вместе с вашими данными. Ничего не потеряно."
+  en: "The other version did not start, so the previous one is back with all your data. Nothing is lost."
+  es: "La otra versión no arrancó y ha vuelto la anterior con todos sus datos. No se ha perdido nada."
+trouble_change_undone:
+  ru: "С новыми настройками Эгида не запустилась. Я вернула прежние, она работает."
+  en: "Aegia did not start with the new settings. The previous ones are back and she is running."
+  es: "Aegia no arrancó con los ajustes nuevos. Han vuelto los anteriores y está en marcha."
+trouble_change_failed:
+  ru: "Не получилось ({what}). Попробуйте ещё раз."
+  en: "That did not work ({what}). Try again."
+  es: "No ha funcionado ({what}). Inténtelo otra vez."
+trouble_change_not_started:
+  ru: "Эгида не запускается. Попробуйте ещё раз. Причина записана в папке logs внутри .aegia."
+  en: "Aegia does not start. Try again. The reason is in the logs folder inside .aegia."
+  es: "Aegia no arranca. Inténtelo otra vez. El motivo está en la carpeta logs dentro de .aegia."

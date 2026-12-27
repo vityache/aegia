@@ -11,6 +11,8 @@ from __future__ import annotations
 import json
 import os
 import re
+from functools import cache
+from importlib.util import find_spec
 from pathlib import Path
 
 from ..profile import home
@@ -23,7 +25,7 @@ MAX_BYTES = 300_000
 MAX_FILES = 20
 SHELL, PYTHON, OTHER = "shell", "python", "other"
 _PROGRAMS = ("/usr/", "/bin/", "/sbin/", "/opt/", "/snap/", "/lib")
-_OWN = ("hermes-source", "venv", "node", "runtime", "libraries/env")
+_OWN = ("hermes-source", "versions", "python", "git", "venv", "node", "runtime", "libraries/env")
 BRINGS = re.compile(r"\b(?:curl|wget|aria2c)\b|\bgit\b[^\n;|&]*\bclone\b|\bgh\s+repo\s+clone\b|\bunzip\b|\btar\s+-?\w*x")
 
 
@@ -59,7 +61,13 @@ def foreign(path: str) -> bool:
         return True
     skills = f"{root}/skills/"
     return real.startswith(skills) and any(
-        _same(real, f"{root}/hermes-source/{shelf}/{real[len(skills):]}") for shelf in ("skills", "optional-skills"))
+        _same(real, _hermes() / shelf / real[len(skills):]) for shelf in ("skills", "optional-skills"))
+
+
+@cache
+def _hermes() -> Path:
+    """Where the Hermes that runs now lies: each of her versions has its own."""
+    return Path(find_spec("hermes_cli").origin).resolve().parents[1]
 
 
 def _same(one, other):

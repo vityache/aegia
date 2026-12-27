@@ -258,6 +258,14 @@ document.ondragleave = () => $("box").classList.remove("over");
 document.ondrop = event => { event.preventDefault(); $("box").classList.remove("over"); attach(event.dataTransfer.files); };
 $("stop").onclick = () => send("/stop");
 $("fresh").onclick = () => send("/new");
+$("settings").onclick = async () => {
+  $("settings").disabled = true;
+  tell(words.opening);
+  const answer = await fetch("/settings", { method: "POST" }).then(response => response.json()).catch(() => ({ trouble: words.lost }));
+  $("settings").disabled = false;
+  tell(answer.trouble);
+  if (answer.url) location.href = answer.url;
+};
 
 $("voice").onclick = async () => {
   if (recorder) { recorder.stop(); return; }
