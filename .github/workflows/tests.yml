@@ -17,7 +17,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [plain, stand]
+        # Whole scenarios with the real gateway take most of the time, so they are dealt out to four machines.
+        part: [plain, 0, 1, 2, 3]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with: {persist-credentials: false}
@@ -25,9 +26,16 @@ jobs:
       - run: scripts/prepare_dev.sh
       # Unmodified Hermes loads more than Aegia needs; docs/development.md tells about the one test left out here.
       - run: |
-          mapfile -t stand < <(grep -lE "test_stand|measure_imports|stand\.run" tests/test_*.py)
-          mapfile -t plain < <(grep -LE "test_stand|measure_imports|stand\.run" tests/test_*.py)
-          if [ "$PART" = stand ]; then files=("${stand[@]}"); else files=("${plain[@]}"); fi
-          scripts/test.sh --candidate-venv .dev/venv "${files[@]}" --deselect tests/test_minimal_imports.py::test_minimal_import_contract
+          grep -lE "test_stand|measure_imports|stand\.run" tests/test_*.py > stand.txt
+          ls tests/test_*.py | grep -vxFf stand.txt > plain.txt
+          if [ "$PART" = plain ]; then
+            mapfile -t what < plain.txt
+          else
+            mapfile -t files < stand.txt
+            .dev/venv/bin/python -m pytest --co -q -p no:cacheprovider "${files[@]}" | grep :: > all.txt
+            mapfile -t what < <(grep -v ::test_minimal_import_contract all.txt | awk -v i="$PART" 'NR % 4 == i')
+          fi
+          [ "${#what[@]}" -gt 0 ]
+          scripts/test.sh --candidate-venv .dev/venv "${what[@]}"
         env:
           PART: ${{ matrix.part }}
