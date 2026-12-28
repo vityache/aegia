@@ -18,7 +18,7 @@ import urllib.request
 from agent import i18n
 from agent.i18n_layers import is_language_id, normalize_language_id
 
-from . import capabilities, channels, connections, language, libraries, owner_button
+from . import capabilities, channels, connections, language, libraries, owner_button, self_check
 from .profile import home
 from .words import tr
 
@@ -44,6 +44,7 @@ DESCRIPTION = (
     "Ключи и пароли в чате не проси и не принимай: вход владелец делает сам на странице сервиса. "
     "operation=install kind=language переводит карточки, кнопки и уведомления на другой язык, name — его код, например de. "
     "Вызывай, когда владелец просит перейти на другой язык; если он сам стал писать на другом, сначала предложи. "
+    "Сломавшуюся библиотеку и сервис с истёкшим входом чинит тот же operation=install с их именем: прежнее разрешение владельца остаётся в силе. "
     "Системные пакеты и программы из других мест этот инструмент не ставит. "
     "Если не хватает именно их, назови владельцу, что нужно и зачем, и остановись: другого способа не ищи."
 )
@@ -394,6 +395,8 @@ class Delivery:
             done, report = uv_tool("uninstall", "--no-config", name, seconds=60)
             if not done or name in programs():
                 return {"status": "failed", "message": "Программа не убрана. " + _flat(report, 300)}
+            for command in {name, args.get("command") or name}:
+                self_check.forget(f"program:{command}")
             return {"status": "removed", "program": name, "message": "Программа убрана, при нужде её можно поставить снова."}
         if args["kind"] == "library":
             return self.remove_library(libraries.plain(name), args, access, key)
@@ -473,6 +476,8 @@ class Delivery:
         name = libraries.plain(name)
         if name in libraries.installed():
             modules, error = libraries.probe(name)
+            if error and not libraries.repair(name):
+                return {"status": "installed", "library": name, "python": str(libraries.python()), "message": "Библиотека была сломана, файлы восстановлены в прежних версиях. Она загружается."}
             return {"status": "already_installed", "library": name, "python": str(libraries.python()), "modules": modules} | (
                 {"error": _flat(error, 300)} if error else {})
         package = pypi(name)
@@ -512,7 +517,7 @@ class Delivery:
 
     def connection(self, name, args, access, key, _settings):
         if name in connections.configured():
-            return {"status": "already_installed", "connection": name}
+            return self.renew(name, access, key)
         entry = connections.find(name) if connections.NAME.fullmatch(name) else None
         if entry is None:
             return {"status": "not_found", "message": "Нужен точный id из search."}
@@ -555,6 +560,26 @@ class Delivery:
         return {"status": "installed", "connection": name, "reads": list(able.reads[:30]), "changes": list(able.changes[:30]),
                 "message": f"Сервис подключён. Его инструменты начинаются с mcp__{name} и появятся со следующего сообщения владельца: "
                            "попроси владельца написать, что сделать в сервисе. Чтение идёт сразу, каждое изменение владелец подтвердит на карточке."}
+
+    def renew(self, name, access, key):
+        """A connection the owner has already allowed, whose sign-in has run out. Its rights stay as they were."""
+        known = {"status": "already_installed", "connection": name}
+        if (row := connections.installed().get(name)) is None:
+            return known
+        target = connections.Service(name, row["url"])
+        try:
+            connections.look(target)
+            return known | {"message": "Сервис подключён и отвечает."}
+        except connections.SignIn:
+            pass
+        except Exception as exc:
+            logger.info("Connection does not answer type=%s", type(exc).__name__)
+            return known | {"status": "failed", "message": "Сервис подключён, но сейчас не отвечает. Подключение не тронуто, попробуй позже."}
+        tell = lambda url, place: owner_button.tell(access.ingress, key[0], self.tools.say("connection_link", title=name, place=place, url=url)["reply"])  # noqa: E731
+        error = connections.sign_in(target, tell) or connections.save(target, row["aegia"].get("reads") or (), auth=True)
+        if error:
+            return {"status": "failed", "message": "Войти заново не получилось, подключение осталось прежним. " + _flat(error, 300)}
+        return {"status": "installed", "connection": name, "message": "Вход обновлён, сервис снова работает со следующего сообщения владельца."}
 
     @staticmethod
     def safe(entry, able):

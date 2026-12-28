@@ -18,7 +18,7 @@ def register(ctx) -> None:
     from . import cli, commands
     from .core.tool_gate import pre_tool_call
     from .core.router.hooks import pre_llm_call
-    from .core import about, capabilities, identity, language, role, role_notes, spend, spend_prices
+    from .core import about, capabilities, identity, language, remembered, role, role_notes, self_check, spend, spend_prices
     from .core.spend_notices import SpendNotices
     from .core.reviewer import runtime as reviewer_runtime
     from .core.words import tr
@@ -40,6 +40,8 @@ def register(ctx) -> None:
                                        max_chars=capabilities.MAX_CHARS)
     ctx.register_system_prompt_section(role.SECTION_ID, role.session_note, max_chars=role.MAX_CHARS)
     ctx.register_system_prompt_section(role_notes.SECTION_ID, role.notes_note, max_chars=role_notes.MAX_CHARS)
+
+    ctx.register_system_prompt_section(remembered.SECTION_ID, remembered.session_note, max_chars=remembered.MAX_CHARS)
 
     from hermes_cli.plugins import VALID_HOOKS
     from .surfaces import FILE_WRITE_POLICY_HOOK
@@ -75,6 +77,11 @@ def register(ctx) -> None:
         if SESSION_TOOLSETS_HOOK in VALID_HOOKS:
             from .core.router.session import SessionRouter
             ctx.register_hook(SESSION_TOOLSETS_HOOK, SessionRouter(pilot).select)
+    ctx.register_hook("post_tool_call", self_check.post_tool_call)
+    if ctx.process_role() == "gateway":
+        rounds = self_check.Rounds()
+        ctx.on_unload(rounds.stop.set)
+        rounds.start()
     ctx.register_hook("post_api_request", spend.post_api_request)
     ctx.register_hook("api_request_error", spend.api_request_error)
     ctx.register_hook("post_auxiliary_call", spend.post_auxiliary_call)
@@ -89,8 +96,8 @@ def register(ctx) -> None:
         ctx.register_hook(name, getattr(source, name))
 
     ctx.register_command("aegia", handler=commands.run,
-                         description=tr("Эгида: бесплатный просмотр маршрута"),
-                         args_hint=tr("route <текст задачи>"))
+                         description=tr("Проверить Эгиду и её разрешения"),
+                         args_hint=tr("[ask номер|route <текст задачи>]"))
     ctx.register_command("spend", handler=commands.spend,
                          description=tr("Расходы Эгиды и ваш потолок"),
                          args_hint=tr("[день|месяц|сумма]"))

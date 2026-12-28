@@ -16,7 +16,7 @@ from gateway.session_context import bound_session_env
 from hermes_cli import plugin_session
 
 from ..safety import fail_open
-from . import channels, meaning, pictures, pilot_media as media, pilot_observation as observation, pilot_ocr, video_views
+from . import channels, meaning, pictures, pilot_media as media, pilot_observation as observation, pilot_ocr, self_check, self_tool, video_views, window_work
 from .decisions import REFUSED, UNANSWERED, Decisions
 from .delivery import Delivery
 from .profile import home
@@ -218,11 +218,6 @@ TOOLS = {
          "new_text": {"type": "string", "maxLength": 120, "description": "Дословный новый текст или его обозначение ФРАГМЕНТ_N."},
          "box": _BOX},
         ("source", "new_text")),
-    "aegia_window_status": (
-        "Прочитай видимый признак текущей активности одного конкретного окна по данным доступности. "
-        "Учитывай цель предыдущего хода при выборе приложения или проекта. Результат отправляется владельцу. "
-        "При нескольких совпадениях потребуется уточнить окно.",
-        _WINDOW, ("window",)),
     "aegia_window_screenshot": (
         "По просьбе владельца сними одно конкретное окно и отправь PNG в этот чат. "
         "Бери приложение и проект из поручения или явно связанного предыдущего хода. "
@@ -264,11 +259,15 @@ class AgentTools:
             "name": video_views.TOOL, "description": video_views.DESCRIPTION,
             "parameters": {"type": "object", "properties": video_views.PROPERTIES, "required": ["target"],
                            "additionalProperties": False}}, self.views, default_platforms=channels.OWN, check_fn=self.enabled)
+        ctx.register_tool(window_work.TOOL, TOOLSET, window_work.SCHEMA, window_work.WindowTool(self).handle,
+                          default_platforms=channels.OWN, check_fn=self.enabled)
         self.delivery.register(ctx, TOOLSET)
         self.roles.register(ctx, TOOLSET)
+        self_tool.SelfTool(self).register(ctx, TOOLSET)
         ctx.register_middleware("tool_execution", self.decisions.execute)
         ctx.register_hook("pre_tool_call", self.guard)
         ctx.register_hook("pre_llm_call", self.answer_in_kind)
+        ctx.register_hook("pre_llm_call", self.known_troubles)
 
     def enabled(self):
         return self.config().get("agent_tools") is True
@@ -334,6 +333,14 @@ class AgentTools:
         if access.ingress.forwarded or not (hint := meaning.answer_in_kind(access.words, said)):
             return None
         return {"context": hint}
+
+    @fail_open
+    def known_troubles(self, session_id="", **_kwargs):
+        """"Fix it" must have a meaning after a notice that was sent past the model."""
+        context = self.current()
+        if context is None or context[0].ingress.forwarded or context[2].get("self_check") is not True:
+            return None
+        return {"context": text} if (text := self_check.note(session_id)) else None
 
     def redraw(self, args, **_kwargs):
         started, result = monotonic(), {"status": "unavailable"}
@@ -518,22 +525,16 @@ class AgentTools:
         project = projects.get(project.strip().casefold(), project.strip()) if project else None
         if not bounded(app, 160) or (project is not None and not bounded(project, 160)):
             return self.result("clarify", "which_window")
-        screenshot = name == "aegia_window_screenshot"
         try:
-            result = await asyncio.wait_for(asyncio.to_thread(observation.window, app, screenshot, project), timeout=20)
+            result = await asyncio.wait_for(asyncio.to_thread(observation.window, app, True, project), timeout=20)
         except observation.AmbiguousWindow:
             return self.result("clarify", "which_window")
         except (observation.Unavailable, TimeoutError, OSError, ValueError):
             return self.result("unavailable", "desktop_unavailable")
         if result is None:
             return self.result("not_found", "project_unavailable" if project else "window_not_found")
-        if screenshot:
-            _, data = result
-            path = await asyncio.to_thread(observation.screenshot_file, data)
-            return await self.deliver(ingress, key, path=path)
-        activity = result["activity"]
-        key_name = "window_status" if activity else "window_no_activity"
-        return await self.deliver(ingress, key, text=self.say(key_name, status=activity)["reply"])
+        path = await asyncio.to_thread(observation.screenshot_file, result[1])
+        return await self.deliver(ingress, key, path=path)
 
 
 def bounded(value, maximum):

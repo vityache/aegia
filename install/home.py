@@ -147,7 +147,7 @@ def config(choice, place):
     platforms = {"telegram": telegram, CHAT: {"enabled": True, "gateway_restart_notification": False,
                                               "extra": {"port": place.chat_port, "owner": str(choice.owner)}}}
     pilot = {"owners": [choice.owner], "agent_tools": True, "calendar_transport": True, "owner_decides": True,
-             "cloud_pictures": True, "delivery": True, "roles": True, **({} if router else {"plan": access}), **({"door": place.port} if direct else {})}
+             "cloud_pictures": True, "delivery": True, "roles": True, "self_check": True, "remember_decisions": True, **({} if router else {"plan": access}), **({"door": place.port} if direct else {})}
     tools = [name for name in capabilities.EVERYDAY if router or name != "image_gen"]
     return {
         "_config_version": DEFAULT_CONFIG["_config_version"],

@@ -92,10 +92,17 @@ CONTEXT_METHODS: frozenset[str] = frozenset({
     "post_message",
     "apost_message",
     "ask_choice",
+    # the rounds of the self-check live in the gateway process only
+    "process_role",
+    "on_unload",
 })
 
 # Public profile helper; unlike os.environ this honors the active profile scope.
 HELPERS: frozenset[tuple[str, str]] = frozenset({
     ("hermes_constants", "get_hermes_home"),
     ("agent.auxiliary_client", "call_llm"),
+    # a notice to the owner outside any conversation
+    ("hermes_cli.plugin_messages", "_gateway_loop"),
+    ("gateway.status", "read_runtime_status"),
+    ("cron.jobs", "get_ticker_success_age"),
 })

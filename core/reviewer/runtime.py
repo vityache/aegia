@@ -23,7 +23,7 @@ import time
 from agent.i18n import get_language
 
 from ...safety import fail_closed, fail_open
-from .. import approvals, connections, constitution, decisions, tool_gate, yaml_data
+from .. import approvals, connections, constitution, decisions, self_check, tool_gate, yaml_data
 from ..profile import home
 from ..words import tr
 from . import gate, leaving, model, schedule
@@ -323,6 +323,7 @@ def _ask(tool_name, args, ids, seconds, retries):
     outcome = verdict.verdict if verdict else "unusable"
     # The outcome and the rule numbers only: never the step or the model's words.
     logger.info("Aegia: второй проверяющий %s: %s %s", tool_name, outcome, ",".join(verdict.principles) if verdict else "")
+    self_check.saw("reviewer", verdict is not None)
     if verdict is None:
         return tr(NO_ANSWER), ()
     if verdict.verdict == model.VERDICT_APPROVE:

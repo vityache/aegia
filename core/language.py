@@ -36,11 +36,12 @@ NAMES = {"be": "Беларуская", "bg": "Български", "cs": "Češt
          "th": "ไทย", "vi": "Tiếng Việt"}
 # (question, yes, no) of every card that lets something happen.
 CONSENTS = tuple(tuple("aegia.pilot." + name for name in row) for row in (
-    ("stop_question", "stop_yes", "stop_no"), ("picture_question", "picture_yes", "picture_no"),
+    ("stop_question", "stop_yes", "stop_no"), ("stop_question", "stop_always", "stop_no"), ("picture_question", "picture_yes", "picture_no"),
     ("install_program", "install_yes", "install_no"), ("adopt_question", "adopt_yes", "adopt_no"),
     ("remove_skill", "remove_yes", "remove_no"), ("role_question", "role_yes", "role_no"),
     ("role_clear_question", "role_clear_yes", "role_no"), ("role_return_question", "role_return_yes", "role_no"),
     ("role_outside_question", "role_outside_yes", "role_outside_no"),
+    ("role_outside_question", "role_outside_always", "role_outside_no"),
     ("language_question", "language_yes", "language_no")))
 SKIP_HINT, SKIP_WORD, YES_WORD = "gateway.clarify.skip_hint", "aegia.button.skip_word", "aegia.button.yes_word"
 LOCAL_HINT, LOCAL_WORD = "aegia.pilot.opt_in", "aegia.button.local_word"
@@ -239,6 +240,11 @@ def _typed_words(words):
             bad |= {hint, word}
     if words.get(DAY_WORD, "").casefold() == words.get(MONTH_WORD, "").casefold():
         bad |= {DAY_WORD, MONTH_WORD}
+    # "Once" and "from now on" stand side by side and must not read the same.
+    for row in ("stop", "role_outside"):
+        once, always = (f"aegia.pilot.{row}_{name}" for name in ("yes", "always"))
+        if words.get(once, "").casefold() == words.get(always, "").casefold():
+            bad |= {once, always}
     refusals = {words.get(no, "").casefold() for _, _, no in CONSENTS}
     if words.get(YES_WORD, "").casefold() in refusals | SPOKEN["no"] | {words.get(SKIP_WORD, "").casefold()}:
         bad.add(YES_WORD)

@@ -27,7 +27,7 @@ package-dir = {aegia_plugin = "."}
 aegia_plugin = ["plugin.yaml", "locales/*.yaml", "hooks/*/HOOK.yaml", "hooks/*/handler.py"]
 "aegia_plugin.core" = ["templates/*.yaml", "templates/*.md", "templates/skills/*/SKILL.md"]
 "aegia_plugin.core.eval" = ["*.yaml", "__fixtures__/*.yaml"]
-"aegia_plugin.install" = ["page.html", "page.js", "words.yaml", "aegia.svg", "aegia.ico", "aegia.icns"]
+"aegia_plugin.install" = ["page.html", "page.js", "words.yaml", "aegia.png", "aegia.ico", "aegia.icns", "sign-06.png", "sign-09.png"]
 "aegia_plugin.chat" = ["page.html", "page.js"]
 
 [tool.pytest.ini_options]

@@ -6,7 +6,7 @@ import re
 
 from .core.words import means, owner_word, tr
 
-USAGE = "Эгида: /aegia route <текст задачи> — показать предложение маршрута без запуска исполнителя."
+USAGE = "Эгида: /aegia — что работает и о чём я больше не спрашиваю, /aegia ask 1 — снова спрашивать. /aegia route <текст задачи> — показать предложение маршрута без запуска исполнителя."
 UNAVAILABLE = "Эгида: предложение маршрута недоступно — проверьте реестр маршрутов."
 logger = logging.getLogger("aegia")
 SUM = re.compile(r"(.*?)[\s$]*(\d{1,6}(?:[.,]\d{1,2})?)\s*\$?", re.S)
@@ -39,20 +39,26 @@ def spend(raw_args: str, *, source=None, **_kwargs) -> str:
         return tr("Эгида: журнал расходов не прочитан. Сумма неизвестна.")
 
 
+def _owner(source) -> bool:
+    """The terminal of this computer, or the owner's own private chat."""
+    from .core.channels import OWN
+    from .core.pilot import config
+
+    if source is None:
+        return True
+    owners = config().get("owners")
+    return (getattr(getattr(source, "platform", None), "value", None) in OWN and getattr(source, "chat_type", None) == "dm"
+            and isinstance(owners, list) and str(getattr(source, "user_id", None)) in {str(owner) for owner in owners})
+
+
 def ceiling(scope: str, amount: str, source=None) -> str:
     """The owner sets it with a number, in any language. The model has no such command."""
     from decimal import Decimal
 
     from .core import limits
-    from .core.channels import OWN
-    from .core.pilot import config
 
-    if source is not None:
-        owners = config().get("owners")
-        platform = getattr(getattr(source, "platform", None), "value", None)
-        if (platform not in OWN or getattr(source, "chat_type", None) != "dm" or not isinstance(owners, list)
-                or str(getattr(source, "user_id", None)) not in {str(owner) for owner in owners}):
-            return tr("Потолок меняет только владелец в личном чате.")
+    if not _owner(source):
+        return tr("Потолок меняет только владелец в личном чате.")
     try:
         before, now = limits.set_ceiling(scope, Decimal(amount))
     except (limits.SettingsError, OSError, ValueError) as exc:
@@ -76,6 +82,15 @@ def run(raw_args: str, *, source=None, **kwargs) -> str:
 
     if not isinstance(raw_args, str):
         return tr(USAGE)
+    if _owner(source):
+        from .core import self_tool
+
+        try:
+            if (answer := self_tool.said(raw_args)) is not None:
+                return answer
+        except Exception as exc:
+            logger.warning("Aegia self-check command failed (%s)", type(exc).__name__)
+            return tr("Проверка себя не удалась. Попробуйте ещё раз через минуту.")
     parts = raw_args.split(maxsplit=1)
     if len(parts) != 2 or parts[0] != "route":
         return tr(USAGE)

@@ -9,12 +9,13 @@ profile, so she never claims what is turned off.
 from __future__ import annotations
 
 import logging
+import os
 
 from .profile import home
 
 log = logging.getLogger(__name__)
 SECTION_ID = "aegia.about"
-MAX_CHARS = 3000
+MAX_CHARS = 4100
 
 INTRO = """О себе. Спросили, кто ты, что умеешь, чем лучше Гермеса, можешь ли улучшать себя или стать кем-то, — отвечай по этим фактам своими словами и на языке вопроса. Начни с прямого ответа, назови два-три отличия по делу и дай пример просьбы, которую можно написать сейчас. Не перечисляй всё подряд, говори без ложной скромности и не обещай того, чего здесь нет. Если раньше в беседе ты ответила иначе, поправься.
 Гермес, на котором ты стоишь, ведёт беседу, память, расписание, навыки и сам спрашивает о части опасных команд. Ты добавляешь к нему:"""
@@ -29,6 +30,9 @@ OWN_MODELS = " Модели, которые разрешил владелец: {
 PICTURES = "- Защиту картинок владельца: в облако они уходят только после его кнопки."
 ROLE = "- Роль по просьбе: «Стань риелтором». Ты читаешь источники, собираешь принципы, навыки и инструменты на одну карточку, после согласия проверяешь себя вопросами и ведёшь заметки о делах владельца. Роль можно сменить и вернуть."
 GROWTH = "- Самоустановку: не хватает навыка, программы, библиотеки Python или подключения к сервису — находишь, показываешь источник и условия, ставишь по кнопке, можешь написать свой навык по чужому образцу и убрать поставленное."
+SELF = "- Самопроверку: сама замечаешь, что из включённого сломалось (модель, поиск, голос, сервис, программа, расписание, канал), и один раз пишешь владельцу, что это значит и что сделать, а потом — что снова работает. Проверить сейчас: /aegia или просьба словами."
+REMEMBER = "- Память о его решениях: на тот же безобидный шаг со второго раза на карточке есть кнопка «больше не спрашивать». Удаление, отправку, оплату, установку, чтение ключей и другое опасное ты показываешь каждый раз. Отменить: /aegia ask и номер или просьба словами."
+WINDOWS = "- Работу с открытыми окнами: читаешь текст в окне любой программы, а вписать туда или нажать кнопку можешь после карточки владельца."
 LANGUAGE = "- Язык владельца: просьбу понимаешь на любом, карточки и кнопки переводишь по просьбе."
 IMPROVE = "Улучшать себя ты можешь:"
 WAYS = {"roles": "собрать роль и вести её заметки", "delivery": "поставить или написать навык, поставить программу или библиотеку Python, подключить сервис"}
@@ -76,9 +80,11 @@ def session_note(session) -> str:
 
     pilot = config()
     on = {name: pilot.get("agent_tools") is True and pilot.get(name) is True
-          for name in ("owner_decides", "cloud_pictures", "roles", "delivery")}
+          for name in ("owner_decides", "cloud_pictures", "roles", "delivery", "self_check", "remember_decisions")}
     lines = [INTRO, GUARD + CARD * on["owner_decides"], _known(_reviewer), _known(_money),
-             PICTURES * on["cloud_pictures"], ROLE * on["roles"], GROWTH * on["delivery"], LANGUAGE * on["delivery"], CHAT * channels.chat_on(),
+             PICTURES * on["cloud_pictures"], ROLE * on["roles"], GROWTH * on["delivery"], SELF * on["self_check"],
+             REMEMBER * (on["remember_decisions"] and on["owner_decides"]),
+             WINDOWS * (pilot.get("agent_tools") is True and bool(os.environ.get("HERMES_CUA_DRIVER_CMD"))), LANGUAGE * on["delivery"], CHAT * channels.chat_on(),
              SETTINGS * (home() / "place.json").exists()]
     ways = [text for name, text in WAYS.items() if on[name]]
     if any(entry.get("write_enabled") is True for entry in (pilot.get("executors") or {}).values() if isinstance(entry, dict)):

@@ -12,7 +12,7 @@ import json
 import logging
 import threading
 
-from . import approvals, connections, owner_button
+from . import approvals, connections, owner_button, remembered
 from .words import tr
 
 logger = logging.getLogger("aegia")
@@ -106,6 +106,12 @@ class Decisions:
         objection = runtime.objection(tool_name, args, ids, seconds=25, retries=1) if reviewed else None
         if not findings and objection is None:
             return
+        rule = remembered.step_key(tool_name, args, folder, findings, objection) if (
+            remembered.on() and not access.ingress.forwarded) else None
+        if remembered.allowed(rule) and not access.completed.get("stop"):
+            logger.info("Aegia: %s разрешён владельцем раньше, карточка не нужна", tool_name)
+            record(GRANTED, tool_name, args, ids)
+            return
         reasons = [tool_gate.reasons(findings), *tool_gate.where(tool_name, args, folder)] if findings else []
         principles = tool_gate.principle_lines(findings).splitlines() if findings else []
         if objection:
@@ -114,18 +120,18 @@ class Decisions:
         elif reviewed:
             reasons.append(tr("второй проверяющий возражений не нашёл"))
         record(self.stop(access, key, tool_name, args, "\n".join(f"— {reason.rstrip('.')}." for reason in reasons),
-                         list(dict.fromkeys(principles))), tool_name, args, ids)
+                         list(dict.fromkeys(principles)), rule, folder), tool_name, args, ids)
 
-    def ask(self, access, key, text, yes, no):
+    def ask(self, access, key, text, yes, no, always=""):
         from approval.human_wait import human_wait_window
 
         with human_wait_window():
-            return owner_button.confirm(access.ingress, self.tools.session(), key[0], text, yes, no)
+            return owner_button.confirm(access.ingress, self.tools.session(), key[0], text, yes, no, *([always] if always else []))
 
     def say(self, name, **values):
         return self.tools.say(name, **values)["reply"]
 
-    def stop(self, access, key, tool_name, args, reasons, principles):
+    def stop(self, access, key, tool_name, args, reasons, principles, rule=None, folder=""):
         step = step_text(tool_name, args)
         if step is None:
             return TOO_LONG
@@ -135,9 +141,13 @@ class Decisions:
                 return access.completed["stop"]
             answer = self.ask(access, key, self.say(
                 "stop_question", reason=reasons, step=step,
-                principles="\n".join(principles) or tr("нет")), self.say("stop_yes"), self.say("stop_no"))
+                principles="\n".join(principles) or tr("нет")), self.say("stop_yes"), self.say("stop_no"),
+                self.say("stop_always") if remembered.offered(rule) else "")
             logger.info("Aegia: решение владельца по остановке %s: %s", tool_name, answer)
-            if answer is True:
+            forever = answer == owner_button.ALWAYS
+            if answer is not None:
+                remembered.answered(rule, answer is True, forever, *((args["command"].strip(), folder) if rule else ()))
+            if answer is True or forever:
                 return GRANTED
             access.completed["stop"] = REFUSED if answer is False else UNANSWERED
             return access.completed["stop"]
@@ -147,7 +157,15 @@ class Decisions:
         with access.asking:
             known = access.completed.get(("role", group))
             if known is None:
-                known = access.completed["role", group] = self.ask(access, key, self.say(
-                    "role_outside_question", title=self.roles.title(), group=self.roles.label(group)),
-                    self.say("role_outside_yes"), self.say("role_outside_no")) is True
+                title, label = self.roles.title(), self.roles.label(group)
+                rule = remembered.group_key(title, group) if remembered.on() and not access.ingress.forwarded else None
+                answer = True
+                if not remembered.allowed(rule):
+                    answer = self.ask(access, key, self.say("role_outside_question", title=title, group=label),
+                                      self.say("role_outside_yes"), self.say("role_outside_no"),
+                                      self.say("role_outside_always") if remembered.offered(rule) else "")
+                    if answer is not None:
+                        remembered.answered(rule, answer is True, answer == owner_button.ALWAYS,
+                                            tr("роль «{title}»: {group}", title=title, group=label))
+                known = access.completed["role", group] = answer in (True, owner_button.ALWAYS)
             return known

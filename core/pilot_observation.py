@@ -165,6 +165,21 @@ def video_views(video, ref: str) -> dict | None:
     return value or _accessibility_views(video, ref)
 
 
+def matching(rows, app: str, project: str | None = None) -> list[dict]:
+    """The windows meant by a program or a title: the exact name first, a part of it only when nothing is exact."""
+    def about(row):
+        title = str(row.get("title", ""))
+        return not project or bool(re.search(rf"(?<!\w){re.escape(project)}(?!\w)", title, re.I))
+
+    def names(row):
+        program = str(row.get("app_name", "")).casefold()
+        return {program, program.rsplit(".", 1)[-1], str(row.get("title", "")).casefold()}
+
+    asked = app.casefold()
+    rows = [row for row in rows if about(row)]
+    return [row for row in rows if asked in names(row)] or [row for row in rows if any(asked in name for name in names(row))]
+
+
 def window(app: str, screenshot: bool, project: str | None = None) -> dict | tuple[str, bytes] | None:
     from importlib.util import find_spec
     import os
@@ -180,11 +195,7 @@ def window(app: str, screenshot: bool, project: str | None = None) -> dict | tup
     driver = CuaDriverBackend()
     try:
         driver.start()
-        matches = [row for row in driver.list_windows() if not row.get("off_screen") and
-                   (app.casefold() in {str(row.get("app_name", "")).casefold(),
-                                       str(row.get("app_name", "")).rsplit(".", 1)[-1].casefold(),
-                                       str(row.get("title", "")).casefold()}
-                    and matches_project(str(row.get("title", ""))))]
+        matches = matching([row for row in driver.list_windows() if not row.get("off_screen")], app, project)
         if len(matches) > 1:
             raise AmbiguousWindow
         if not matches:

@@ -317,7 +317,7 @@ static LRESULT CALLBACK handle(HWND hwnd, UINT message, WPARAM wide, LPARAM lng)
     }
     case WM_CTLCOLORSTATIC:
         SetBkMode((HDC)wide, TRANSPARENT);
-        SetTextColor((HDC)wide, (HWND)lng == note ? RGB(70, 82, 78) : RGB(28, 35, 33));
+        SetTextColor((HDC)wide, (HWND)lng == note ? RGB(77, 74, 69) : RGB(27, 29, 33));
         return (LRESULT)paper;
     case WM_COMMAND:
         if (LOWORD(wide) != BUTTON && LOWORD(wide) != IDOK) break;
@@ -398,7 +398,7 @@ int WINAPI wWinMain(HINSTANCE self, HINSTANCE before, PWSTR line, int show) {
         return 0;
     }
     InitCommonControlsEx(&controls);
-    paper = CreateSolidBrush(RGB(244, 245, 242));
+    paper = CreateSolidBrush(RGB(255, 255, 255));
     kind.lpfnWndProc = handle;
     kind.hInstance = self;
     kind.hIcon = LoadIconW(self, MAKEINTRESOURCEW(1));

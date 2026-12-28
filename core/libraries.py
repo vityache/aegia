@@ -132,12 +132,12 @@ def plan(names):
     return Plan(names, after, before, versions, added, tuple(sorted(set(old) - set(versions))), size), ""
 
 
-def _sync(lock):
+def _sync(lock, *more):
     with tempfile.TemporaryDirectory(prefix="aegia-libraries-") as folder:
         path = Path(folder, LOCK)
         path.write_bytes(lock)
         return uv("pip", "sync", "--no-config", "--quiet", "--no-build", "--allow-empty-requirements", "--preview-features", "pylock",
-                  "--python", str(python()), str(path), seconds=600)
+                  "--python", str(python()), *more, str(path), seconds=600)
 
 
 def _store(name, data):
@@ -176,6 +176,13 @@ def apply(new, check=None):
         _store(LOCK, new.lock)
         _store(WANTED, json.dumps(new.wanted).encode())
         return "", modules
+
+
+def repair(name):
+    """The very files the owner has already agreed to, put in place anew. Returns why it did not help."""
+    with _changing:
+        done, error = _sync(_locked(), "--reinstall")
+        return probe(name)[1] if done else error
 
 
 def note():

@@ -70,6 +70,10 @@ def _budget_path(path: str, *, entry: bool = False) -> bool:
     return any(path == _address(paths.home() / name, entry=entry) for name in paths.BUDGET_STATE)
 
 
+def _owner_word_path(path: str, *, entry: bool = False) -> bool:
+    return any(path == _address(paths.home() / name, entry=entry) for name in paths.OWNER_WORD)
+
+
 def _foreign_contour(path: str) -> bool:
     """The production Hermes install. Not ours to edit (decision 204)."""
     root = (Path.home() / ".hermes").resolve()
@@ -124,7 +128,7 @@ _watched_command_cache: dict[tuple[str, tuple[str, ...]], tuple[tuple[str, "re.P
 
 def _watched_command_patterns() -> tuple[tuple[str, "re.Pattern[str]"], ...]:
     root = str(paths.home())
-    watched = paths.WATCHED + paths.BUDGET_STATE
+    watched = paths.WATCHED + paths.BUDGET_STATE + paths.OWNER_WORD
     cached = _watched_command_cache.get((root, watched))
     if cached is not None:
         return cached
@@ -169,6 +173,9 @@ def identity_findings_for_command(command: str) -> tuple[hard.Finding, ...]:
                     "нельзя разрешать как обычную правку инструмента",
                 ))
                 continue
+            if name in paths.OWNER_WORD:
+                findings.append(_owner_word())
+                continue
             if not writes:
                 continue
             findings.append(_finding(
@@ -193,6 +200,11 @@ def _finding(rule: str, principles: tuple[str, ...], reason: str) -> hard.Findin
     # Same shape the command layer produces, so the approval path shows the
     # principle for a tool call exactly as it does for a command.
     return hard.Finding(rule=rule, principles=principles, reason=reason)
+
+
+def _owner_word() -> hard.Finding:
+    return _finding("правка разрешений владельца", ("П7", "П1"),
+                    "правка списка шагов, о которых владелец разрешил не спрашивать. Его меняет только сам владелец кнопкой")
 
 
 def _content(name: str, args: Mapping[str, Any]) -> str:
@@ -264,6 +276,8 @@ def _target_findings(path, raw, body, ignored, *, entry=False):
             "инструмент меняет журнал бюджета или его служебный файл; сброс счёта и резервов "
             "нельзя разрешать как обычную правку",
         ))
+    if _owner_word_path(path, entry=entry):
+        findings.append(_owner_word())
     if _foreign_contour(path):
         findings.append(_finding(
             "правка чужого контура",

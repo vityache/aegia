@@ -4,6 +4,7 @@ import asyncio
 from collections import OrderedDict
 from dataclasses import dataclass
 import json
+import os
 from pathlib import Path
 import sqlite3
 
@@ -135,6 +136,9 @@ class ExecutorTools:
         except TimeoutError:
             call.cancel()
             result = {"status": "unavailable"}
+        if result["status"] in {"unavailable", "choose_executor"} and os.environ.get("HERMES_CUA_DRIVER_CMD"):
+            result["hint"] = ("Если программа исполнителя открыта на экране, её ответ виден в окне: aegia_window, operation=read. "
+                              "Туда же по просьбе владельца можно написать через act.")
         return json.dumps(result, ensure_ascii=False)
 
     async def execute(self, args, source, ingress, update):

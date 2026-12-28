@@ -39,9 +39,9 @@ GROUPS = {
 }
 _GROUP_OF = {tool: group for group, (_, tools, _) in GROUPS.items() for tool in tools}
 # Conversation itself, and tools that already show the owner a card of their own.
-ALWAYS = frozenset({TOOL, delivery.TOOL, "skills_list", "skill_view", "skill_manage", "memory", "session_search",
+ALWAYS = frozenset({TOOL, delivery.TOOL, "aegia_self", "skills_list", "skill_view", "skill_manage", "memory", "session_search",
                     "todo_list", "clarify", "aegia_image_read", "aegia_image_replace_text",
-                    "aegia_window_status", "aegia_window_screenshot", "aegia_video_views"})
+                    "aegia_window", "aegia_window_screenshot", "aegia_video_views"})
 DESCRIPTION = (
     "Роль по просьбе владельца: «стань риелтором», «будь моим юристом», «сними роль», «верни роль». "
     "Вызывай и тогда, когда просьба короткая: не заменяй роль обещанием на словах. "

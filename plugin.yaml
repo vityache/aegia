@@ -7,6 +7,6 @@ author: Aegia
 license: MIT
 homepage: https://aegia.dev
 tags: [safety, spend, routing, telegram, browser-chat]
-provides_tools: [aegia_image_read, aegia_image_replace_text, aegia_window_status, aegia_window_screenshot, aegia_picture_redraw, aegia_install, aegia_role, aegia_executor]
+provides_tools: [aegia_image_read, aegia_image_replace_text, aegia_window, aegia_window_screenshot, aegia_picture_redraw, aegia_video_views, aegia_install, aegia_role, aegia_self, aegia_executor]
 provides_locales: [ru]
 provides_hooks: [pre_tool_call, post_tool_call, pre_llm_call, post_api_request, api_request_error, post_auxiliary_call, pre_gateway_dispatch, post_gateway_admission]

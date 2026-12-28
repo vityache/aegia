@@ -610,6 +610,9 @@ def build_app(setup):
     async def script(request):
         return web.Response(text=(HERE / "page.js").read_text(encoding="utf-8"), content_type="text/javascript")
 
+    async def sign(request):
+        return web.FileResponse(HERE / f"sign-{request.match_info['tone']}.png")
+
     async def said(request):
         lang = request.query.get("lang") or words.preferred(request.headers.get("Accept-Language"))
         return answer({"lang": lang, "written": words.written(), "languages": words.languages(), "words": words.page(lang),
@@ -701,7 +704,7 @@ def build_app(setup):
         return answer({})
 
     app = web.Application(middlewares=[guard], client_max_size=64 * 1024)
-    app.add_routes([web.get("/", index), web.get("/page.js", script), web.get("/words", said), web.get("/state", state),
+    app.add_routes([web.get("/", index), web.get("/page.js", script), web.get("/sign-{tone:06|09}.png", sign), web.get("/words", said), web.get("/state", state),
                     web.post("/bot", bot), web.get("/bot/code", bot_code), web.post("/bot/new", new_bot),
                     web.post("/bot/forget", forget),
                     web.post("/key", key), web.get("/openrouter", leave), web.get("/openrouter/{path}", back),

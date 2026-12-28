@@ -12,3 +12,6 @@ WATCHED = (
 # Ledger writes are plugin-owned operations, never permissions for model tools.
 BUDGET_STATE = tuple("plugin-data/aegia/task-budgets.sqlite3" + suffix
                      for suffix in ("", "-journal", "-wal", "-shm"))
+
+# What the owner allowed with a button: only the button writes here.
+OWNER_WORD = ("plugin-data/aegia/allowed.json",)

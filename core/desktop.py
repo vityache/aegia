@@ -78,13 +78,13 @@ def remove_program(home):
 
 def _entry():
     share = Path.home() / ".local/share"
-    return share / "icons/hicolor/scalable/apps/aegia.svg", share / "applications/aegia.desktop"
+    return share / "icons/hicolor/256x256/apps/aegia.png", share / "applications/aegia.desktop"
 
 
 def _linux(home):
     icon, entry = _entry()
     icon.parent.mkdir(parents=True, exist_ok=True)
-    shutil.copyfile(PICTURES / "aegia.svg", icon)
+    shutil.copyfile(PICTURES / "aegia.png", icon)
     entry.parent.mkdir(parents=True, exist_ok=True)
     entry.write_text("[Desktop Entry]\nType=Application\nName=Aegia\nName[ru]=Эгида\nIcon=aegia\nTerminal=false\n"
                      "Categories=Utility;Network;InstantMessaging;\n"

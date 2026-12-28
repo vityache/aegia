@@ -13,6 +13,7 @@ from aiohttp import web
 
 from agent.i18n import get_language
 
+from ..core.desktop import PICTURES
 from ..core.profile import home
 from ..core.words import tr
 from .journal import INLINE
@@ -105,6 +106,9 @@ def build_app(chat):
     async def script(request):
         return web.Response(text=(HERE / "page.js").read_text(encoding="utf-8"), content_type="text/javascript")
 
+    async def sign(request):
+        return web.FileResponse(PICTURES / f"sign-{request.match_info['tone']}.png")
+
     async def start(request):
         rows = await asyncio.to_thread(chat.journal.last)
         return web.json_response({"messages": rows, "seq": await asyncio.to_thread(chat.journal.seq), "typing": chat.typing,
@@ -180,7 +184,7 @@ def build_app(chat):
         return response
 
     app = web.Application(middlewares=[guard], client_max_size=MAX_BODY)
-    app.add_routes([web.post("/ticket", ticket), web.get("/", index), web.get("/page.js", script), web.get("/start", start),
+    app.add_routes([web.post("/ticket", ticket), web.get("/", index), web.get("/page.js", script), web.get("/sign-{tone:06|09}.png", sign), web.get("/start", start),
                     web.get("/earlier", earlier), web.get("/feed", feed), web.post("/message", message), web.post("/press", press), web.post("/settings", settings),
                     web.get(r"/file/{id:\d+}", file)])
     return app

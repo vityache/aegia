@@ -10,6 +10,7 @@ from .words import means
 
 log = logging.getLogger(__name__)
 SEND_SECONDS = 20
+ALWAYS = "always"
 _open = {}  # the two buttons of every card now waiting, by its id
 
 
@@ -40,8 +41,8 @@ def typed(session: str, text: str) -> str | None:
     return buttons[0] if means("yes", text) else buttons[1] if means("no", text) else None
 
 
-def confirm(ingress, session: str, chat: str, question: str, yes: str, no: str) -> bool | None:
-    """True or False by the owner's choice, None when nobody answered.
+def confirm(ingress, session: str, chat: str, question: str, yes: str, no: str, always: str = "") -> bool | str | None:
+    """True or False by the owner's choice, None when nobody answered. ALWAYS when the third button was pressed.
 
     Runs on the tool's worker thread. The card is Hermes' own clarify prompt, so
     it is bound to this turn's sender, and /stop withdraws it.
@@ -52,21 +53,22 @@ def confirm(ingress, session: str, chat: str, question: str, yes: str, no: str) 
     if adapter is None or not session:
         return None
     ident = uuid4().hex[:10]
-    clarify_gateway.register(ident, session, question, [yes, no])
+    choices = [yes, always, no] if always else [yes, no]
+    clarify_gateway.register(ident, session, question, choices)
     _open[ident] = yes, no
     try:
-        return _answer(ingress, session, chat, question, yes, no, ident)
+        return _answer(ingress, session, chat, question, choices, ident)
     finally:
         _open.pop(ident, None)
 
 
-def _answer(ingress, session, chat, question, yes, no, ident):
+def _answer(ingress, session, chat, question, choices, ident):
     from approval import clarify_gateway
 
-    adapter = ingress.adapter
+    adapter, yes, no = ingress.adapter, choices[0], choices[-1]
     try:
         card = asyncio.run_coroutine_threadsafe(adapter.send_clarify(
-            chat_id=chat, question=question, choices=[yes, no], clarify_id=ident, session_key=session), ingress.loop)
+            chat_id=chat, question=question, choices=choices, clarify_id=ident, session_key=session), ingress.loop)
         sent = bool(card.result(timeout=SEND_SECONDS).success)
     except Exception as exc:
         log.warning("Owner card failed type=%s", type(exc).__name__)
@@ -81,5 +83,7 @@ def _answer(ingress, session, chat, question, yes, no, ident):
             adapter.retire_clarify_card(ident, t("aegia.button.expired")), ingress.loop)
     if answer is None or answer in (no, clarify_gateway.CANCELLED, clarify_gateway.SKIPPED):
         return False if answer == no else None
+    if len(choices) == 3 and answer == choices[1]:
+        return ALWAYS
     # A typed "yes" is as good as the button; any other words are not a consent.
     return answer == yes or means("yes", answer)
