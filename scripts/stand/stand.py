@@ -46,6 +46,7 @@ def prepare(home: Path, port: int, *, pilot: bool = False) -> dict[str, str]:
         "platform_toolsets": {"telegram": ["terminal", "file"]},
         "plugins": {"enabled": ["aegia"]},
         "approvals": {"mode": "smart"},
+        "security": {"approval": {"transport": "aegia", "transport_fallback": "builtin"}},
         "tools": {"lazy_discovery": True},
         "dashboard": {"warmup": False},
     }

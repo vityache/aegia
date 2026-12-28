@@ -60,10 +60,11 @@ def _has_chat(home):
 
 
 def installed(home, place, say, local):
-    from . import page, services, settings, versions
+    from . import home as homes, page, services, settings, versions
 
     now, own = versions.current(home), versions.mine()
     if "--start" in sys.argv:
+        homes.catch_up(home)
         try:
             services.start(place)
         except services.NotStarted as exc:

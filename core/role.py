@@ -17,7 +17,7 @@ import shutil
 import threading
 
 from ..safety import fail_closed, fail_open
-from . import channels, connections, delivery, owner_button, role_check, role_notes, role_work, yaml_data
+from . import channels, connections, delivery, owner_button, role_check, role_notes, role_work, tool_gate, yaml_data
 from .profile import home
 from .words import tr
 
@@ -413,7 +413,7 @@ class Roles:
             "role_question", title=plan["name"], summary=plan["summary"], skills=bullets(lines),
             tools=bullets(tr(GROUPS[g][0]) for g in plan["tools"]),
             asks=bullets(tr(row[0]) for g, row in GROUPS.items() if g not in plan["tools"]),
-            principles="\n".join(principles), sources=bullets(f"{r['name']}: {r['url']}" for r in plan["sources"]),
+            principles=bullets(map(tool_gate.in_words, principles)), sources=bullets(f"{r['name']}: {r['url']}" for r in plan["sources"]),
             checks=bullets(f"{row['ask']} → {row['expect']}" for row in plan["checks"]),
             missing=bullets(missing), tokens=len(note(plan, principles)) // 3 + listing,
             previous=(self.say("role_previous", title=previous) if previous else "") + self.kept(notes))

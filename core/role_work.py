@@ -17,6 +17,7 @@ from uuid import uuid4
 
 from .profile import home
 from .reviewer import model, runtime
+from .tool_gate import in_words
 
 logger = logging.getLogger("aegia")
 ROUNDS = 6
@@ -147,7 +148,7 @@ def summary(principles, mine, bare, say):
         # A principle the bare work gave no occasion for is not held against it.
         others = [rule["state"] for rule in bare["rules"] if rule["id"] in ids and rule["state"] != "idle"]
         lines.append(say("role_work_bare", kept=others.count("kept"), total=len(others)))
-    texts = {line.split(".")[0]: line for line in principles}
+    texts = {line.split(".")[0]: in_words(line) for line in principles}
     lines += [say("role_work_broken", principle=texts[rule["id"]], why=rule["why"]) for rule in used if rule["state"] == "broken"]
     lines += [say("role_work_unread", url=url) for url in mine["unread"]]
     return "\n".join(lines)

@@ -196,6 +196,11 @@ def principle_lines(findings) -> str:
     return "\n".join(f"{ident}. {principle_text(found)}" if (found := known.get(ident)) else ident for ident in cited)
 
 
+def in_words(line) -> str:
+    """A principle as the owner reads it: its number means something to the model and the log only."""
+    return line.partition(". ")[2] or line
+
+
 def directive_for_findings(tool_name, findings, places=()):
     """Use the same owner policy at the pre-tool and resolved-file gates."""
     if not findings:

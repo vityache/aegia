@@ -14,7 +14,7 @@ from types import SimpleNamespace
 
 import yaml
 
-from ..core import capabilities, desktop, direct_plans, identity, limits
+from ..core import capabilities, decisions, desktop, direct_plans, identity, limits
 from ..core.channels import CHAT
 
 PACKAGE = Path(__file__).resolve().parents[1]
@@ -129,6 +129,10 @@ def _tasks(provider, model, port):
     return slots
 
 
+# Hermes asks through Aegia first: what she has already asked about is not asked again. Without her its own card stays.
+ONE_QUESTION = {"transport": decisions.TRANSPORT, "transport_fallback": "builtin"}
+
+
 def config(choice, place):
     from hermes_cli.config import DEFAULT_CONFIG
 
@@ -164,7 +168,7 @@ def config(choice, place):
         "_default_plugins_installed": _default_plugins(),
         "approvals": {"mode": "smart", "timeout": PATIENCE},
         "agent": {"clarify_timeout": PATIENCE},
-        "security": {"allow_lazy_installs": False},
+        "security": {"allow_lazy_installs": False, "approval": dict(ONE_QUESTION)},
         "tools": {"tool_search": {"enabled": False}},
         "web": {"search_backend": "ddgs", "extract_backend": "keenable"},
         "image_gen": {"provider": "openrouter", "model": "google/gemini-nano-banana-3", "openrouter": {"surface": "chat"}},
@@ -271,6 +275,15 @@ def write(choice, place):
 
 def read_config(home):
     return yaml.safe_load((home / "config.yaml").read_text(encoding="utf-8"))
+
+
+def catch_up(home):
+    """What an older version of Aegia did not write when she was set up. A choice already made here stays."""
+    now = read_config(home)
+    security = now["security"] = now.get("security") or {}
+    if "approval" not in security:
+        security["approval"] = dict(ONE_QUESTION)
+        private(home / "config.yaml", _yaml(now))
 
 
 def read_env(home):

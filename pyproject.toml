@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "aegia"
-version = "0.1.0"
+version = "0.1.1"
 description = "Owner-first layer for Hermes Agent, shipped as a native Hermes plugin"
 requires-python = ">=3.11"
 license = "MIT"

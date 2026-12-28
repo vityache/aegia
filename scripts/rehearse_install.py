@@ -11,7 +11,8 @@ With "keeper" at the end Aegia is kept running the way it is done on a Mac and o
 and the installer speaks to a window as on Windows.
 
 "chat" goes on after the installation: an update from a site on this computer, the way back, another service,
-removal, another installation over the data that stayed, and removal for good.
+removal, another installation over the data that stayed, and removal for good. With AEGIA_REHEARSE_FROM=<archive of an
+older version> that one is installed first, and the update is the real one, to what lies in this folder.
 
 Usage: rehearse_install.py <empty folder with a short path> telegram|chat|nous|mistral|zai [port] [keeper]
 """
@@ -226,11 +227,11 @@ async def afterwards(home, public_folder, port, env, install, tell=print):
                 now = await call("/state")
                 return None if now["settings"]["busy"] else now
 
-            async def do(name, body=None, version="0.1.0"):
+            async def do(name, body=None, version=None):
                 await call("/task/" + name, body or {})
                 now = await until(rest, 400, name + " did not end")
                 assert not now["failed"] and now["settings"]["told"] == name, now
-                assert now["settings"]["version"] == version, now
+                assert now["settings"]["version"] == (version or first), now
                 return now
 
             async def word(text):
@@ -251,11 +252,14 @@ async def afterwards(home, public_folder, port, env, install, tell=print):
         link = await settings()
         assert link == await settings(), "a second page was opened"
         async with page(link) as (call, rest, do, word):
+            now = await call("/state")
+            first, newer = now["settings"]["version"], json.loads((public_folder / "latest.json").read_text(encoding="utf-8"))["version"]
             await do("restart")
             now = await call("/state")
             assert now["settings"]["well"] and now["settings"]["access"] == "chatgpt", now
             await call("/task/check", {})
-            await do("update", version="9.0.0")
+            await do("update", version=newer)
+            assert "transport: aegia" in (home / "config.yaml").read_text(encoding="utf-8"), "one action would be asked about twice"
             await word("¿Sigues ahí?")
             done("updated and answered")
             await do("back")
@@ -351,7 +355,10 @@ def main():
     (folder / "tools/loginctl").chmod(0o755)
     make_hermes(home / ".hermes")
     before = {path: path.read_bytes() for path in (home / ".hermes").rglob("*") if path.is_file()}
-    subprocess.run(["bash", ROOT / "scripts/pack.sh", folder / "aegia.tar.gz"], check=True, stdout=subprocess.DEVNULL)
+    older = os.environ.get("AEGIA_REHEARSE_FROM")
+    if older:
+        (folder / "aegia.tar.gz").write_bytes(Path(older).read_bytes())
+    subprocess.run(["bash", ROOT / "scripts/pack.sh", folder / ("newer.tar.gz" if older else "aegia.tar.gz")], check=True, stdout=subprocess.DEVNULL)
     commit = re.search(r'^commit = "(\w+)"', (ROOT / "requirements/hermes.toml").read_text(), re.M)[1]
     subprocess.run(["git", "-C", real / ".aegia/hermes-source", "archive", "--format=tar.gz", "--prefix=hermes-agent/",
                     commit, "-o", folder / "hermes.tar.gz"], check=True)
@@ -403,7 +410,12 @@ def main():
                     return found and found[0]
                 return await until(link, 300, "the installer did not open her page again")
 
-            site(folder, folder / "aegia.tar.gz")
+            if older:
+                import latest
+
+                latest.main(folder / "newer.tar.gz", folder / "site")
+            else:
+                site(folder, folder / "aegia.tar.gz")
             asyncio.run(afterwards(home / ".aegia", folder / "site", port + 1, given, anew))
         assert {path: path.read_bytes() for path in before} == before, "the old Hermes changed"
     finally:

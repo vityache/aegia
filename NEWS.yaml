@@ -1,4 +1,8 @@
 # What is new in a version, in plain words for its owner. The settings page shows it before an update.
+0.1.1:
+  ru: "Об одном действии спрашивает один раз. На карточках обычные слова, без номеров принципов."
+  en: "She asks about one action once. Cards use plain words, without the numbers of principles."
+  es: "Pregunta una sola vez por cada acción. Las tarjetas usan palabras sencillas, sin números de principios."
 0.1.0:
   ru: "Первая версия."
   en: "The first version."

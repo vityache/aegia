@@ -7,6 +7,7 @@ from pathlib import Path
 import os
 import stat
 
+from .. import __version__
 from .executor_contract import Refused as CodexRejected, Unavailable as CodexUnavailable
 
 
@@ -57,7 +58,7 @@ class Client:
             raise CodexUnavailable from None
         client = cls(process)
         try:
-            await client.request('initialize', {"clientInfo": {"name": "aegia", "version": "0.1.0"},
+            await client.request('initialize', {"clientInfo": {"name": "aegia", "version": __version__},
                                                 "capabilities": {"experimentalApi": True}})
             await client.send({"method": "initialized"})
             yield client
