@@ -2,7 +2,7 @@
 
 Hermes is installed unmodified; everything Aegia adds arrives through the
 documented plugin surface listed in ``surfaces.py``. Where that surface lacks a
-hook, the gap is recorded in ``PATCHES.md`` together with the upstream proposal
+hook, the gap is named in ``docs/development.md`` together with the upstream proposal
 that would close it.
 """
 

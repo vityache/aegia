@@ -192,7 +192,7 @@ def _resolve(raw: str) -> str:
     """Normalize an absolute local target; never guess a task's relative base."""
     path = Path(raw)
     if not path.is_absolute():
-        raise ValueError("A task-aware file path resolver is required; see PATCHES.md P2")
+        raise ValueError("A task-aware file path resolver is required; see docs/development.md")
     return str(path.resolve())
 
 

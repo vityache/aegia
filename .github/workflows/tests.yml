@@ -1,0 +1,33 @@
+# Every test that needs no other machine, on a clean one. No secrets are used, so a stranger's change can be tested too.
+name: Tests
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [plain, stand]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with: {persist-credentials: false}
+      - run: pipx install uv==0.11.29
+      - run: scripts/prepare_dev.sh
+      # Unmodified Hermes loads more than Aegia needs; docs/development.md tells about the one test left out here.
+      - run: |
+          mapfile -t stand < <(grep -lE "test_stand|measure_imports|stand\.run" tests/test_*.py)
+          mapfile -t plain < <(grep -LE "test_stand|measure_imports|stand\.run" tests/test_*.py)
+          if [ "$PART" = stand ]; then files=("${stand[@]}"); else files=("${plain[@]}"); fi
+          scripts/test.sh --candidate-venv .dev/venv "${files[@]}" --deselect tests/test_minimal_imports.py::test_minimal_import_contract
+        env:
+          PART: ${{ matrix.part }}

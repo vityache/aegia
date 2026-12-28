@@ -12,7 +12,8 @@ and the installer speaks to a window as on Windows.
 
 "chat" goes on after the installation: an update from a site on this computer, the way back, another service,
 removal, another installation over the data that stayed, and removal for good. With AEGIA_REHEARSE_FROM=<archive of an
-older version> that one is installed first, and the update is the real one, to what lies in this folder.
+older version> that one is installed first, and the update is the real one, to what lies in this
+folder; with AEGIA_REHEARSE_SITE=https://aegia.dev it is fetched from there.
 
 Usage: rehearse_install.py <empty folder with a short path> telegram|chat|nous|mistral|zai [port] [keeper]
 """
@@ -209,7 +210,7 @@ async def afterwards(home, public_folder, port, env, install, tell=print):
     runner = web.AppRunner(public)
     await runner.setup()
     await web.TCPSite(runner, "127.0.0.1", port).start()
-    env = {**env, "AEGIA_SITE": f"http://127.0.0.1:{port}"}
+    env = {**env, "AEGIA_SITE": os.environ.get("AEGIA_REHEARSE_SITE") or f"http://127.0.0.1:{port}"}
     done = lambda text: tell(f"  {text}: {time.monotonic() - began:.0f} s", flush=True)
 
     @asynccontextmanager

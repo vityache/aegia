@@ -1,7 +1,7 @@
 """Layer [0] at Hermes' shared pre-tool entry, including agent-loop tools.
 
 Findings are vetoes until Hermes exposes a mandatory human approval policy
-that cannot be bypassed by yolo/off or permanent grants (PATCHES.md P1), or
+that cannot be bypassed by yolo/off or permanent grants, or
 until the owner of this very turn has allowed this very call (decisions.py).
 No private approval internals, monkeypatching, model calls or state writes.
 """
