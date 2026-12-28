@@ -32,7 +32,8 @@ from aegia_plugin.core.reviewer.leaving import DELETE, LETTER, PAYMENT, PUBLISH
     ("ls | xargs -n 1 rm", None), ("rm /tmp/../home/u/a", DELETE), ("git branch -D old", DELETE), ("wipefs -a /dev/sdb", DELETE),
     ("python3 -c \"import shutil; shutil.rmtree('/home/u/x')\"", DELETE), ("echo 'unclosed; git push", PUBLISH),
 ])
-def test_a_step_without_a_way_back_is_named(command, finding):
+def test_a_step_without_a_way_back_is_named(command, finding, monkeypatch):
+    monkeypatch.chdir("/")  # a copy of the code under /tmp would make a bare name temporary
     found = leaving.check(command)
     assert finding is None or finding in found
     if finding:
