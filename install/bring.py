@@ -70,8 +70,17 @@ def fetch(address, target, sha256=None):
             return
         except (OSError, urllib.error.URLError, ValueError) as exc:
             _note(f"{address}: {type(exc).__name__}: {exc}")
-            time.sleep(2 ** attempt)
+            if attempt < 3:
+                time.sleep(_pause(exc, attempt))
     raise Stop("net")
+
+
+def _pause(exc, attempt):
+    """A site that is asked too often names its own pause, or gets a longer one than a broken line does."""
+    if getattr(exc, "code", None) not in (429, 503):
+        return 2 ** attempt
+    asked = exc.headers.get("Retry-After") or ""
+    return min(int(asked) if asked.isdecimal() else 10 * 2 ** attempt, 60)
 
 
 def _fetch(address, part, sha256):

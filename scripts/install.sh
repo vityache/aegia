@@ -55,7 +55,7 @@ find_uv() {
     # She updates herself later, so she needs a uv of her own even where there is one already.
     if known=$(command -v uv 2>/dev/null) && cp -L "$known" "$uv" 2>/dev/null && "$uv" --version >/dev/null 2>&1; then return; fi
     rm -f "$uv"
-    curl --proto '=https' --fail --silent --show-error --location "https://astral.sh/uv/$UV/install.sh" -o "$home/uv-install.sh"
+    curl --proto '=https' --fail --silent --show-error --location --retry 3 "https://astral.sh/uv/$UV/install.sh" -o "$home/uv-install.sh"
     UV_UNMANAGED_INSTALL=$home/bin sh "$home/uv-install.sh" >/dev/null
     rm -f "$home/uv-install.sh"
 }

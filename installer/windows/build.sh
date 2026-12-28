@@ -24,6 +24,6 @@ cd "$work"
 zig() { "$tools/zig/bin/python" -m ziglang "$@"; }
 zig rc /:auto-includes gnu /fo setup.res -- setup.rc
 zig cc -target x86_64-windows-gnu -municode -Wall -Wextra -Werror -Os -s -Wl,--subsystem,windows setup.c setup.res \
-    -lcomctl32 -lshell32 -lole32 -luuid -lgdi32 -luser32 -o Aegia-Setup.exe
+    -lcomctl32 -lshell32 -lole32 -luuid -lgdi32 -luser32 -luxtheme -o Aegia-Setup.exe
 mv Aegia-Setup.exe "$out"
 echo "$out"

@@ -46,8 +46,10 @@ def watch(folder, stop):
 
 def opened():
     """The address the browser was started with: the installer's window tells it to nobody else."""
-    if (stopped := Path.home() / ".aegia/setup.log").exists():
-        raise SystemExit("The installer stopped:\n" + stopped.read_text(encoding="utf-8")[-6000:])
+    # setup.log alone is no sign: a download that worked at the second try is noted there too.
+    said, why = (Path.home() / ".aegia" / name for name in ("setup-window.log", "setup.log"))
+    if WINDOWS and said.exists() and "@stop" in said.read_text(encoding="utf-8", errors="replace"):
+        raise SystemExit("The installer stopped:\n" + (why.read_text(encoding="utf-8")[-6000:] if why.exists() else ""))
     found = []
     for process in psutil.process_iter(["cmdline"]):
         found += [word for word in process.info["cmdline"] or [] if "/?k=" in word]
@@ -72,7 +74,7 @@ def where_it_stands(folder, home):
                 out.append(f"bash {words}: {time.monotonic() - began:.1f} s, {done.returncode} {done.stdout} {done.stderr}")
             except subprocess.TimeoutExpired:
                 out.append(f"bash {words}: more than 40 s")
-    else:
+    elif not WINDOWS:
         job = subprocess.run(["launchctl", "print", f"gui/{os.getuid()}/dev.aegia.keeper"], capture_output=True, text=True)
         out += [job.stdout + job.stderr, *(f"{path}\n{path.read_text(encoding='utf-8', errors='replace')[-3000:]}" for path in home.glob("versions/*/logs/*"))]
     if (home / "plugin-data/aegia/chat").exists():

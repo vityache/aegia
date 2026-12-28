@@ -9,6 +9,7 @@
 #include <commctrl.h>
 #include <shellapi.h>
 #include <shlobj.h>
+#include <uxtheme.h>
 #include <stdlib.h>
 #include <string.h>
 #include <wchar.h>
@@ -239,8 +240,8 @@ static void open_chat(void) {
 
 static int scaled(int size) { return MulDiv(size, (int)GetDpiForWindow(window), 96); }
 
-static HFONT font(int size, int weight) {
-    return CreateFontW(-scaled(size), 0, 0, 0, weight, 0, 0, 0, DEFAULT_CHARSET, 0, 0, CLEARTYPE_QUALITY, 0, L"Segoe UI");
+static HFONT font(int size, int weight, const wchar_t *face) {
+    return CreateFontW(-scaled(size), 0, 0, 0, weight, 0, 0, 0, DEFAULT_CHARSET, 0, 0, CLEARTYPE_QUALITY, 0, face);
 }
 
 static void set_font(HWND control, HFONT which) { SendMessageW(control, WM_SETFONT, (WPARAM)which, TRUE); }
@@ -250,9 +251,9 @@ static void lay_out(void) {
     if (large) DeleteObject(large);
     if (normal) DeleteObject(normal);
     if (strong) DeleteObject(strong);
-    large = font(26, FW_SEMIBOLD);
-    normal = font(16, FW_NORMAL);
-    strong = font(16, FW_SEMIBOLD);
+    large = font(28, FW_BOLD, L"Times New Roman");
+    normal = font(16, FW_NORMAL, L"Arial");
+    strong = font(16, FW_BOLD, L"Arial");
     MoveWindow(title, left, scaled(28), wide, scaled(38), TRUE);
     for (int index = 0; index < 3; index++) MoveWindow(steps[index], left, scaled(84 + 32 * index), wide, scaled(26), TRUE);
     MoveWindow(bar, left, scaled(192), wide, scaled(8), TRUE);
@@ -302,6 +303,10 @@ static LRESULT CALLBACK handle(HWND hwnd, UINT message, WPARAM wide, LPARAM lng)
         title = control(L"STATIC", WS_VISIBLE | SS_NOPREFIX, 0);
         for (int index = 0; index < 3; index++) steps[index] = control(L"STATIC", WS_VISIBLE | SS_NOPREFIX, 0);
         bar = control(PROGRESS_CLASSW, WS_VISIBLE | PBS_SMOOTH, 0);
+        /* Windows paints a themed bar green whatever it is told. */
+        SetWindowTheme(bar, L"", L"");
+        SendMessageW(bar, PBM_SETBARCOLOR, 0, RGB(27, 29, 33));
+        SendMessageW(bar, PBM_SETBKCOLOR, 0, RGB(255, 246, 230));
         note = control(L"STATIC", WS_VISIBLE | SS_NOPREFIX, 0);
         button = control(L"BUTTON", WS_TABSTOP | BS_DEFPUSHBUTTON, BUTTON);
         lay_out();
