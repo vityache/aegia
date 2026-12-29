@@ -306,6 +306,8 @@ aegia:
     "Потолок не нужен: модель работает по вашей подписке {service}, за запросы вы не доплачиваете. Пределы самой подписки: {link}": "No limit is needed: the model works on your {service} plan and you pay nothing extra for requests. Limits of the plan itself: {link}"
     "Модель работает по вашей подписке {service}, доплаты за запросы нет. Расход и пределы: {link}": "The model works on your {service} plan, with nothing extra to pay for requests. Usage and limits: {link}"
     "Вход в {service} закончился. Откройте на компьютере, где работает Эгида: {link}": "The {service} sign-in has expired. Open this on the computer where Aegia runs: {link}"
+    "Бесплатные запросы на сегодня кончились. Новые появятся в полночь по всемирному времени (UTC).": "Today’s free requests are used up. New ones come at midnight UTC."
+    "Бесплатная модель сейчас перегружена: ею пользуются многие. Попробуйте позже или выберите другую модель в настройках Эгиды.": "The free model is overloaded right now: many people use it. Try later or pick another model in Aegia’s settings."
     "{service} сейчас не отвечает. Попробуйте ещё раз немного позже.": "{service} does not answer right now. Try again a little later."
     "На счету {service} закончились деньги. Пополнить: {link}": "The {service} account has run out of money. Add credit: {link}"
     "Потолок не изменён: нужна сумма больше нуля и целый файл limits.yaml.": "The limit was not changed: it needs an amount above zero and a readable limits.yaml."

@@ -303,6 +303,8 @@ aegia:
     : "No hace falta límite: el modelo funciona con su suscripción de {service} y no paga nada extra por las solicitudes. Límites de la propia suscripción: {link}"
     "Модель работает по вашей подписке {service}, доплаты за запросы нет. Расход и пределы: {link}": "El modelo funciona con su suscripción de {service}, sin pagar nada extra por las solicitudes. Uso y límites: {link}"
     "Вход в {service} закончился. Откройте на компьютере, где работает Эгида: {link}": "La sesión de {service} ha caducado. Ábralo en el ordenador donde funciona Aegia: {link}"
+    "Бесплатные запросы на сегодня кончились. Новые появятся в полночь по всемирному времени (UTC).": "Se acabaron las peticiones gratuitas de hoy. Habrá más a medianoche UTC."
+    "Бесплатная модель сейчас перегружена: ею пользуются многие. Попробуйте позже или выберите другую модель в настройках Эгиды.": "El modelo gratuito está saturado ahora: lo usa mucha gente. Inténtelo más tarde o elija otro modelo en los ajustes de Aegia."
     "{service} сейчас не отвечает. Попробуйте ещё раз немного позже.": "{service} no responde ahora. Inténtelo de nuevo un poco más tarde."
     "На счету {service} закончились деньги. Пополнить: {link}": "La cuenta de {service} se ha quedado sin saldo. Recargar: {link}"
     "Потолок не изменён: нужна сумма больше нуля и целый файл limits.yaml.": "El límite no se cambió: hace falta una cantidad mayor que cero y un archivo limits.yaml legible."

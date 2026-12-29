@@ -206,12 +206,12 @@ button.grave { background: var(--bad); border-color: var(--bad); color: var(--gr
 <div class="screen" data-step="brain" hidden>
   <h1 data-w="brain"></h1><p class="lead" data-w="brain_how"></p>
   <div class="cards">
-  <a class="card" id="brain-free" href="/openrouter"><span class="unsure" data-w="unsure"></span><h2 data-w="free"></h2><span class="for" data-w="free_for"></span>
+  <button class="card" id="help-open" type="button"><span class="unsure" data-w="unsure"></span><h2 data-w="find"></h2><span class="for" data-w="find_for"></span>
+  <ul><li data-w="find_plus1"></li><li data-w="find_plus2"></li></ul><span class="go" data-w="find_go"></span></button>
+  <a class="card" id="brain-free" href="/openrouter"><h2 data-w="free"></h2><span class="for" data-w="free_for"></span>
   <ul><li data-w="free_plus1"></li><li class=minus data-w="free_english"></li><li class=minus data-w="free_minus"></li></ul><span class="go" data-w="router_go"></span></a>
   <button class="card" id="brain-own" type="button" aria-controls="own" aria-expanded="false"><h2 data-w="own"></h2><span class="for" data-w="own_for"></span>
   <ul><li data-w="own_plus1"></li><li data-w="own_plus2"></li><li class=minus data-w="own_minus"></li></ul><span class="go" data-w="own_go"></span></button>
-  <button class="card" id="help-open" type="button"><h2 data-w="find"></h2><span class="for" data-w="find_for"></span>
-  <ul><li data-w="find_plus1"></li><li data-w="find_plus2"></li></ul><span class="go" data-w="find_go"></span></button>
   </div>
   <section id="own" hidden><h2 data-w="own_which"></h2>
   <div class="minis" style="margin-top:12px">
@@ -276,6 +276,7 @@ button.grave { background: var(--bad); border-color: var(--bad); color: var(--gr
   <p id="model-timetable" class="warn" hidden></p>
   <p id="key-empty" class="warn" hidden><span id="key-empty-how"></span> <a id="key-credit" href="https://openrouter.ai/settings/credits" target="_blank" rel="noreferrer" data-w="key_credit"></a></p>
   <p id="models-wait" class="soft" data-w="loading"></p>
+  <p class="soft" id="free-wait" role="status" data-w="free_wait" hidden></p>
   <p class="trouble" id="model-trouble" role="alert" hidden></p>
   <p id="renew-box" hidden><button class="link small" id="renew" type="button" data-w="renew"></button> <button class="link small" id="model-none" type="button" data-w="model_none" style="margin-inline-start:16px"></button></p>
   <div id="models" hidden>

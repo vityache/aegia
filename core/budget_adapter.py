@@ -38,6 +38,22 @@ def _error(status, code, message):
     return web.json_response({"error": {"message": message, "code": code}}, status=status)
 
 
+def _busy(body):
+    """The service's own refusal of a free model, with words the owner understands. The rest stays: Hermes decides by it."""
+    try:
+        answer = json.loads(body)
+        error = answer["error"]
+        said = str(error["message"])
+    except (ValueError, KeyError, TypeError):
+        return body
+    known = error.get("metadata")
+    error["metadata"] = {"raw": said, **(known if isinstance(known, dict) else {})}
+    error["message"] = (tr("Бесплатные запросы на сегодня кончились. Новые появятся в полночь по всемирному времени (UTC).")
+                        if "per-day" in said else
+                        tr("Бесплатная модель сейчас перегружена: ею пользуются многие. Попробуйте позже или выберите другую модель в настройках Эгиды."))
+    return json.dumps(answer).encode()
+
+
 def _refusal(exc, service):
     """What the owner reads about a model that cannot be bought on these terms."""
     code, model, *prices = exc.args
@@ -264,6 +280,8 @@ def build_app(endpoint, credential, current_route, *, upstream_key=None, contrac
                                                                    service=service, link=nous_route.BILLING))
                         if 300 <= upstream.status < 400:
                             return _error(502, "upstream_redirect", "Шлюз поставщика перенаправил запрос.")
+                        if upstream.status == 429 and body["model"].endswith(":free"):
+                            result = _busy(result)
                         return web.Response(body=result, status=upstream.status, content_type=upstream.content_type)
             except device_sign_in.SignedOut:
                 return _error(400, "signed_out", signed_out)

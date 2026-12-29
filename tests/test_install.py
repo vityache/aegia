@@ -16,7 +16,7 @@ from aiohttp.test_utils import TestServer
 import pytest
 import yaml
 
-from aegia_plugin.core import budget_adapter, direct_plans, limits, plans
+from aegia_plugin.core import budget_adapter, direct_plans, limits, openrouter_route, plans
 from aegia_plugin.install import home as homes, move, page, services, words
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -682,6 +682,32 @@ def test_a_free_trial_closes_every_paid_request(new_home, tmp_path, monkeypatch)
     asyncio.run(run())
 
 
+@pytest.mark.parametrize("answers, status", [([429, 200], 200), ([429, 429], 400)])
+def test_a_free_model_is_asked_before_anything_is_installed(new_home, tmp_path, monkeypatch, answers, status):
+    asked, known, naps = [], fake_openrouter.routes, asyncio.sleep
+
+    async def terms(self, model, zdr, access):
+        return {"cost": Decimal(0), "floor": Decimal("0.01")}
+
+    async def word(request):
+        asked.append(await request.json())
+        code = answers[len(asked) - 1]
+        return web.json_response({"choices": []} if code == 200 else {"error": {"message": "busy"}}, status=code)
+
+    monkeypatch.setattr(page.Setup, "terms", terms)
+    monkeypatch.setattr(page.asyncio, "sleep", lambda seconds: naps(min(seconds, 0.01)))
+    monkeypatch.setattr(fake_openrouter, "routes", lambda: [*known(), web.post("/llm/v1/chat/completions", word)])
+
+    async def run():
+        async with opened(new_home, tmp_path / "none") as (setup, telegram, call, link):
+            await call(link.split(str(setup.port))[1])
+            await call("/openrouter")
+            seen, answer = await call("/model", {"model": "z/z:free", "private": True})
+            assert seen == status and (status == 200 or answer["trouble"] == words.speaker("en")("trouble_free_busy"))
+            assert len(asked) == len(answers) and asked[0]["provider"] == {"data_collection": "deny", "zdr": True}
+    asyncio.run(run())
+
+
 def test_a_service_that_fails_is_named_and_the_button_works_again(new_home, tmp_path):
     attempts = []
 
@@ -714,6 +740,29 @@ def test_recommendations_come_from_ratings_and_prices_only():
     offers = [row("a/weak", None, "0.001"), row("a/weak:free", None, "0"), row("b/good", None, "0.02"), row("b/good:free", None, "0"),
               row("c/lonely:free", None, "0")]
     assert [(item["id"], item["pick"]) for item in page.picks(offers)] == [("b/good:free", "free")]
+
+
+def test_a_free_offer_nobody_serves_is_not_advised(tmp_path):
+    price = {"prompt": "0.000001", "completion": "0.000002"}
+    rows = [{"id": name, "pricing": price, "benchmarks": {"artificial_analysis": {"intelligence_index": score}}}
+            for name, score in (("a/best", 60), ("a/next", 50))]
+    rows += [{"id": row["id"] + ":free", "pricing": {"prompt": "0", "completion": "0"}} for row in rows]
+
+    class Catalog:
+        async def listing(self):
+            return rows
+
+        async def route(self, model):
+            if model == "a/best:free":
+                raise openrouter_route.Refused("no_route", model)
+
+    async def run():
+        setup = page.Setup(tmp_path / "home", tmp_path / "none")
+        setup._catalogs["openrouter", False], setup.api_key = Catalog(), "key"
+        return await setup.models(False)
+    found = asyncio.run(run())
+    assert [row["id"] for row in found["picks"] if row["pick"] == "free"] == ["a/next:free"]
+    assert "a/best:free" not in [row["id"] for row in found["models"]]
 
 
 # --- Moving from Hermes

@@ -92,13 +92,14 @@ page_free_english:
   en: "Sign up creates an account, Sign in is for those who have one. Then you come back here"
   es: "El sitio está en inglés: Sign up es crear una cuenta, Sign in es entrar. Después volverá aquí"
 page_free_minus:
-  ru: "Число запросов в день ограничено, в часы пик модель может не ответить"
-  en: "The number of requests a day is limited, and at busy hours the model may not answer"
-  es: "El número de peticiones al día es limitado y en horas punta el modelo puede no responder"
+  ru: "Модель общая: когда ею пользуются многие, она не отвечает и приходится ждать. Запросов около 50 в день"
+  en: "The model is shared: when many people use it, it does not answer and you have to wait. About 50 requests a day"
+  es: "El modelo es compartido: cuando lo usa mucha gente, no responde y hay que esperar. Unas 50 peticiones al día"
 page_free_ready:
   ru: "Денег Эгида не потратит: платные запросы закрыты. Когда захочется большего, выберите другую модель в настройках Эгиды."
   en: "Aegia will spend nothing: paid requests are closed. When you want more, pick another model in Aegia’s settings."
   es: "Aegia no gastará nada: las peticiones de pago están cerradas. Cuando quiera más, elija otro modelo en los ajustes de Aegia."
+page_free_wait: {ru: "Проверяю, отвечает ли бесплатная модель…", en: "Checking whether the free model answers…", es: "Compruebo si el modelo gratuito responde…"}
 page_free_none:
   ru: "Подходящей бесплатной модели сейчас нет. Вернитесь и выберите другой способ."
   en: "There is no suitable free model right now. Go back and pick another way."
@@ -754,9 +755,9 @@ page_find:
   en: "Help me choose"
   es: "Ayúdeme a elegir"
 page_find_for:
-  ru: "Если бесплатной модели мало, а подписки нет"
-  en: "If the free model is not enough and you have no plan"
-  es: "Si el modelo gratuito se queda corto y no tiene suscripción"
+  ru: "Если подписки нет или вы не знаете, что вам подойдёт"
+  en: "If you have no plan or do not know what suits you"
+  es: "Si no tiene suscripción o no sabe qué le conviene"
 page_find_plus1:
   ru: "Два-три вопроса, и вы увидите шаги и цену"
   en: "Two or three questions, then the steps and the price"
@@ -841,6 +842,10 @@ page_help_deepseek_end:
   ru: "Отменять нечего: потрачено будет только то, что лежит на счёте. Остаток не сгорает, неиспользованное можно вернуть."
   en: "There is nothing to cancel: only the credit you added can be spent. It does not expire, and what is unused can be refunded."
   es: "No hay nada que cancelar: solo se gasta el saldo que usted añadió. No caduca y lo no usado se puede devolver."
+trouble_free_busy:
+  ru: "Бесплатная модель сейчас не отвечает: ею пользуются слишком многие. Обновите эту страницу позже или подберите другой способ."
+  en: "The free model does not answer right now: too many people use it. Reload this page later, or find another way."
+  es: "El modelo gratuito no responde ahora: lo usa demasiada gente. Recargue esta página más tarde o busque otra forma."
 trouble_model_silent:
   ru: "Модель {model} не ответила. Выберите другую."
   en: "The model {model} did not answer. Pick another one."

@@ -390,7 +390,16 @@ class Setup:
         rows.sort(key=lambda row: (row["cost"], row["id"]))
         if not rows:
             raise Trouble("no_models")
-        return {"picks": picks(rows), "models": rows}
+        chosen = picks(rows)
+        while access == "openrouter" and not zdr and chosen and chosen[0]["pick"] == "free":
+            # The open list also names free offers that nobody serves at the moment.
+            try:
+                await catalog.route(chosen[0]["id"])
+                break
+            except (openrouter_route.Refused, LookupError, TypeError):
+                rows = [row for row in rows if row["id"] != chosen[0]["id"]]
+                chosen = picks(rows)
+        return {"picks": chosen, "models": rows}
 
     async def terms(self, model, zdr, access="openrouter"):
         """What this model costs and the smallest ceiling it can work under."""
@@ -400,6 +409,22 @@ class Setup:
             raise Trouble("model_refused") from None
         floor = route.bound(REQUEST, route.output).quantize(Decimal("0.01"), "ROUND_UP")
         return {"cost": errand(route.rates), "floor": max(floor, Decimal("0.01"))}
+
+    async def awake(self, model, zdr):
+        """A free model is shared by everybody and may refuse for a long time. One word tells before anything is installed."""
+        asked = {"model": model, "messages": [{"role": "user", "content": "Hi"}], "max_tokens": 16,
+                 "provider": {"data_collection": "deny", **({"zdr": True} if zdr else {})}}
+        for pause in (2, 0):
+            try:
+                async with ClientSession(timeout=ClientTimeout(total=20), trust_env=True) as client:
+                    async with client.post(self.openrouter + "/chat/completions", json=asked, allow_redirects=False,
+                                           headers={"Authorization": f"Bearer {self.api_key}"}) as response:
+                        if response.status == 200 and "error" not in await response.json():
+                            return
+            except (ClientError, TimeoutError, ValueError, TypeError):
+                pass
+            await asyncio.sleep(pause)
+        raise Trouble("free_busy")
 
     # --- Finish
 
@@ -715,7 +740,10 @@ def build_app(setup):
 
     async def model(request):
         wish = await body(request)
-        return answer(await setup.terms(wish.get("model"), _private(wish), _seller(wish)))
+        terms = await setup.terms(wish.get("model"), _private(wish), _seller(wish))
+        if terms["cost"] == 0 and _seller(wish) == "openrouter":
+            await setup.awake(wish["model"], _private(wish))
+        return answer(terms)
 
     async def finish(request):
         await setup.finish(await body(request))

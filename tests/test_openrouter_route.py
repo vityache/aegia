@@ -221,3 +221,27 @@ def test_no_text_model_is_written_into_the_money_path():
     for name in ("budget_adapter", "adapter_receipts", "pilot_budget", "task_budget", "calendar_budget", "limits", "provider_gate"):
         text = (root / f"{name}.py").read_text(encoding="utf-8")
         assert "deepseek" not in text and "claude" not in text, name
+
+
+@pytest.mark.parametrize("said, words", [
+    ("Provider returned error", "перегружена"), ("Rate limit exceeded: free-models-per-day. Add 10 credits", "на сегодня кончились")])
+def test_a_busy_free_model_is_explained_and_hermes_still_knows_why(said, words):
+    import json
+
+    from agent import error_classifier
+    from aegia_plugin.core import budget_adapter
+    from openai import RateLimitError
+    import httpx
+
+    def reason(body):
+        answer = httpx.Response(429, content=body, request=httpx.Request("POST", "http://127.0.0.1/x"))
+        error = RateLimitError(f"Error code: 429 - {json.loads(body)}", response=answer, body=json.loads(body)["error"])
+        return error_classifier.classify_api_error(error, model="a/b:free").reason
+
+    plain = json.dumps({"error": {"message": said, "code": 429, "metadata": {"provider_error_code": "overloaded"}
+                                  if "Provider" in said else {}}}).encode()
+    told = budget_adapter._busy(plain)
+    error = json.loads(told)["error"]
+    assert words in error["message"] and error["metadata"]["raw"] == said and error["code"] == 429
+    assert reason(told) == reason(plain)
+    assert budget_adapter._busy(b"<html>") == b"<html>"

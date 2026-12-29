@@ -80,7 +80,11 @@ async function speak() {
   $("lang").replaceChildren(...answer.languages.map(([id, name]) => new Option(name, id, false, id === lang)));
   show("untranslated", !answer.written.includes(lang));
   drawnMove = null;
-  if (list) drawModels();
+  if (list) {
+    const again = !fixed() && saved.model && !terms && !$("model-trouble").hidden;  // the refusal is in the old language
+    drawModels();
+    if (again) void choose(saved.model);
+  }
   if (plans?.length) drawPlans();
   draw();
 }
@@ -113,7 +117,7 @@ const priced = () => saved.access === "pay" || saved.access === "nous";
 function drawModels() {
   const picks = list.picks.filter(row => (row.pick === "free") === free());
   $("picks").replaceChildren(...picks.map(row => choice(row, row.pick, say("pick_" + row.pick + "_for", { model: called(row) }))));
-  tell("model-trouble", picks.length || !free() ? "" : say("free_none"));
+  if (!picks.length && free()) tell("model-trouble", say("free_none"));
   show("all-box", !free());
   $("all-count").textContent = say("all", { count: list.models.length });
   const wanted = $("search").value.trim().toLowerCase();
@@ -178,6 +182,7 @@ async function loadModels() {
   const plan = fixed(), only = $("private").checked;
   if (plan ? plans : list && loadedPrivate === only) return;
   loading = true;
+  const before = asked;
   show("models-wait", true); show("models", false); tell("model-trouble", "");
   try {
     if (plan) {
@@ -188,7 +193,7 @@ async function loadModels() {
       loadedPrivate = only;
       if (!list.models.some(row => row.id === saved.model)) { keep({ model: "" }); terms = null; }
       drawModels();
-      if (saved.model && !terms) await choose(saved.model);
+      if (saved.model && !terms && asked === before) await choose(saved.model);
     }
     show("models", true);
   } catch (error) {
@@ -215,6 +220,7 @@ async function choose(id) {
   document.querySelectorAll("#models input[type=radio]").forEach(item => { item.checked = item.value === id; });
   if (fixed()) return draw();
   draw();
+  if (free()) { $("free-wait").hidden = false; tell("model-trouble", ""); }
   try {
     const answer = await call("/model", { model: id, private: $("private").checked, access: saved.access });
     if (turn === asked) {
@@ -225,6 +231,7 @@ async function choose(id) {
   } catch (error) {
     if (turn === asked) tell("model-trouble", error.message);
   }
+  if (turn === asked) $("free-wait").hidden = true;
   draw();
 }
 
@@ -481,6 +488,7 @@ function draw() {
     show("cost-note", priced());
     show("renew-box", Boolean(inside) || !$("model-trouble").hidden);
     show("model-none", !$("model-trouble").hidden && Boolean(GUIDES[saved.access === "pay" ? "router" : saved.access]));
+    $("model-none").textContent = say(free() ? "help_else" : "model_none");  // a free model that is silent: another way, not the same one again
     show("usage", saved.access === "chatgpt" && plans?.length !== 0);
     if (plan) show("all-box", false);
     drawExtra();
@@ -689,7 +697,11 @@ $("country").onchange = () => {
 };
 $("own-none").onclick = () => go("help");
 $("plan-key-none").onclick = () => lead(saved.access);
-$("model-none").onclick = () => lead(saved.access === "pay" ? "router" : saved.access);
+$("model-none").onclick = () => {
+  if (!free()) return lead(saved.access === "pay" ? "router" : saved.access);
+  keep({ guide: "", help: {}, done: 0 });
+  go("help");
+};
 $("guide-next").onclick = () => walk(1);
 $("guide-undo").onclick = () => walk(-1);
 $("guide-else").onclick = () => {
