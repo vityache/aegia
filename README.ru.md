@@ -14,7 +14,7 @@
 
 | Ваш компьютер | Что сделать |
 |---|---|
-| **Windows 10 и новее** | Скачайте [Aegia-Setup.exe](https://aegia.dev/Aegia-Setup.exe) и откройте. Windows скажет, что не знает этот файл: платной подписи у нас пока нет. Нажмите «Подробнее», затем «Выполнить в любом случае». |
+| **Windows 10 и новее** | Скачайте [Aegia-Setup.exe](https://aegia.dev/Aegia-Setup.exe) и откройте. Windows скажет, что не знает этот файл: платной подписи у нас нет. Нажмите «Подробнее», затем «Выполнить в любом случае». |
 | **Mac** (процессор Apple, macOS 14 и новее) | `curl -fsSL https://aegia.dev/install.sh \| sh` |
 | **Linux** с systemd | `curl -fsSL https://aegia.dev/install.sh \| sh` |
 

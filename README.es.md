@@ -14,7 +14,7 @@ Está hecha como complemento de [Hermes Agent](https://github.com/NousResearch/h
 
 | Su ordenador | Qué hacer |
 |---|---|
-| **Windows 10 o posterior** | Descargue [Aegia-Setup.exe](https://aegia.dev/Aegia-Setup.exe) y ábralo. Windows dirá que no conoce el archivo, porque aún no tiene una firma de pago: pulse «Más información» y luego «Ejecutar de todas formas». |
+| **Windows 10 o posterior** | Descargue [Aegia-Setup.exe](https://aegia.dev/Aegia-Setup.exe) y ábralo. Windows dirá que no conoce el archivo, porque no tiene una firma de pago: pulse «Más información» y luego «Ejecutar de todas formas». |
 | **Mac** (procesador Apple, macOS 14 o posterior) | `curl -fsSL https://aegia.dev/install.sh \| sh` |
 | **Linux** con systemd | `curl -fsSL https://aegia.dev/install.sh \| sh` |
 

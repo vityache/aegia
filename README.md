@@ -14,7 +14,7 @@ She is built as a plugin on top of [Hermes Agent](https://github.com/NousResearc
 
 | Your computer | What to do |
 |---|---|
-| **Windows 10 or later** | Download [Aegia-Setup.exe](https://aegia.dev/Aegia-Setup.exe) and open it. Windows will say it does not know the file, because it has no paid signature yet: press “More info”, then “Run anyway”. |
+| **Windows 10 or later** | Download [Aegia-Setup.exe](https://aegia.dev/Aegia-Setup.exe) and open it. Windows will say it does not know the file, because it has no paid signature: press “More info”, then “Run anyway”. |
 | **Mac** (Apple processor, macOS 14 or later) | `curl -fsSL https://aegia.dev/install.sh \| sh` |
 | **Linux** with systemd | `curl -fsSL https://aegia.dev/install.sh \| sh` |
 
