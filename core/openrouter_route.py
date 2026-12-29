@@ -1,6 +1,6 @@
 """Price any OpenRouter text model from the live catalog and bound each request before it leaves."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from decimal import ROUND_UP, Decimal
 import json
 import re
@@ -278,8 +278,17 @@ class Catalog:
         if not isinstance(model, str) or not MODEL.fullmatch(model) or model not in self.models:
             raise Refused("unknown_model", model)
 
-    async def route(self, model):
-        terms = self._terms()
+    async def strong(self, model):
+        """The owner picked this very model for heavy tasks, seeing its price: the general list and price limit step aside."""
+        from .strong import settings
+
+        chosen = settings()
+        if chosen is None or model != chosen.model:
+            raise Refused("not_in_list", model)
+        return await self.route(model, replace(self._terms(), models=None, max_price=None))
+
+    async def route(self, model, terms=None):
+        terms = terms or self._terms()
         self._allowed(model, terms)
         endpoints = self.private
         if not terms.zdr:

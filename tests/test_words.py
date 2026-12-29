@@ -29,7 +29,8 @@ def phrases():
     found |= {runtime.NO_CONTEXT, runtime.NO_ANSWER, runtime.TOO_BIG}
     from aegia_plugin import commands
     from aegia_plugin.chat import server
-    from aegia_plugin.core import executors, pilot_agent_tools
+    from aegia_plugin.core import executors, pilot_agent_tools, strong
+    found |= {strong.DONE, strong.DONE_UNPRICED, strong.SHARED, strong.REPLACED, strong.SILENT, strong.SPENT}
     found |= set(server.WORDS.values())
     found |= {commands.USAGE, commands.UNAVAILABLE, executors.PRIVATE_RESULT, pilot_agent_tools.PRIVATE_RESULT}
     # Plain reasons of the file gate, translated where they are shown.
@@ -38,10 +39,10 @@ def phrases():
               and getattr(node.func, "id", "") == "_finding" and isinstance(node.args[2], ast.Constant)}
     known = constitution.parse(constitution.PACKAGED_CONSTITUTION.read_text(encoding="utf-8"), "packaged")
     found |= {re.split(r"(?<=[.!?]) ", principle.statement)[0] for principle in known}
-    return found | {"рецензор", "фоновая рецензия", "куратор", "картинки", "фоновый вызов (роль неизвестна)", "основная модель",
+    return found | {"рецензор", "фоновая рецензия", "куратор", "картинки", "сильная модель", "фоновый вызов (роль неизвестна)", "основная модель",
                     "Безопасная верхняя граница цены неизвестна.", "Остатка дневного бюджета недостаточно.",
                     "Остатка месячного бюджета недостаточно.", "В бюджете есть неопределённые списания.",
-                    "Эгида не смогла подтвердить допуск."}
+                    "Эгида не смогла подтвердить допуск.", "Доля сильной модели в вашем потолке израсходована."}
 
 
 @pytest.fixture
@@ -58,6 +59,17 @@ def speak(monkeypatch):
         i18n_layers.unregister_pack(pack)
     monkeypatch.undo()
     reset_language_cache()
+
+
+def test_spanish_is_whole_and_keeps_every_condition():
+    """The site and the installation page speak Spanish: no card may fall back to English there."""
+    spanish = i18n_layers.parse_locale_file(ROOT / "locales/es.yaml")
+    known = language.originals()
+    assert set(spanish) == set(known)
+    for key, source in known.items():
+        assert language.problem("es", source, spanish[key]) is None, key
+        assert not re.search("[А-Яа-яЁё]", spanish[key]) or re.search("[А-Яа-яЁё]", language._catalog("en")[key]), key
+    assert not language._typed_words(spanish) and language.missing("es") == {}
 
 
 def test_english_covers_every_string():
@@ -78,7 +90,7 @@ def test_the_same_card_in_two_languages(speak):
     found = hard.check("rm -rf /home/u/photos")
     speak("ru")
     russian = tool_gate.reasons(found), tool_gate.principle_lines(found)
-    assert russian[0].startswith("рекурсивное удаление")
+    assert russian[0].startswith("удаление вместе со всем, что внутри")
     speak("en")
     english = tool_gate.reasons(found), tool_gate.principle_lines(found)
     assert not re.search("[А-Яа-я]", english[0])

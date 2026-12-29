@@ -82,6 +82,7 @@ CONTEXT_METHODS: frozenset[str] = frozenset({
     "register_telegram_handler",
     "register_approval_transport",
     "register_auxiliary_task",
+    "register_delegation_provider",
     "register_locale",
     "register_locale_dir",
     "register_system_prompt_section",
@@ -101,6 +102,8 @@ CONTEXT_METHODS: frozenset[str] = frozenset({
 HELPERS: frozenset[tuple[str, str]] = frozenset({
     ("hermes_constants", "get_hermes_home"),
     ("agent.auxiliary_client", "call_llm"),
+    # heavy tasks go to the owner's strong model
+    ("agent.delegation_provider", "DelegationProvider"),
     # a notice to the owner outside any conversation
     ("hermes_cli.plugin_messages", "_gateway_loop"),
     ("gateway.status", "read_runtime_status"),

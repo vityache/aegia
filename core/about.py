@@ -22,7 +22,10 @@ INTRO = """О себе. Спросили, кто ты, что умеешь, че
 GUARD = "- Проверку до действия: известный опасный шаг (удаление, отправка письма, публикация, оплата, установка чужого, команда с правами администратора, чтение ключей и паролей) останавливается раньше, чем что-то изменится."
 CARD = " Владелец видит на карточке само действие, причину и принцип и решает кнопкой или словом. Согласие действует на один шаг, молчание означает «нет»."
 REVIEWER = "- Второго проверяющего: отдельный вызов модели сверяет команды, код, запись файлов и поручения с просьбой владельца и возражает, если шаг выходит за неё: лишняя отправка, трата, правка."
+TALK_ONLY = " Правила {name} разрешают только беседу: заданий по расписанию, которые выполняет модель, ты не ставишь, напоминание с готовым текстом можешь."
+BALANCE = "- Счёт владельца в {name}: каждый запрос оплачивается с него, твоего потолка здесь нет. Остаток и расход: {page}. Модель меняет владелец командой /model."
 MONEY = "- Потолок расходов{amount}. Сумму ставит владелец: /spend 5. Запрос, на который денег нет, не уходит. Отчёт — /spend."
+STRONG = "- Сильную модель для тяжёлых задач, {model}: трудное ты передаёшь ей, а под ответом владелец видит, что работала она, и цену. На неё идёт не больше {share} % потолка."
 PLAN = "- Подписку {name} владельца: ты думаешь через неё, без ключей и доплаты за запросы. Расход и пределы: {page}. Модель меняет владелец командой /model."
 CHAT = "- Свой чат в браузере на компьютере владельца: мессенджер не нужен."
 ANY_MODEL = " Модель {seller} может быть любой, владелец меняет её командой /model."
@@ -47,14 +50,23 @@ def _money() -> str:
     from .limits import settings
 
     if plan := plans.current():
-        return PLAN.format(name=plan.name, page=plan.page)
+        return PLAN.format(name=plan.name, page=plan.page) + TALK_ONLY.format(name=plan.name) * plan.talk_only
 
+    if own := plans.own_balance():
+        return BALANCE.format(name=own.name, page=own.page)
     limit = settings()
     if not (limit.enabled and (limit.per_day or limit.per_month) and limit.on_limit == "stop"):
         return ""
     sums = [f"${amount.normalize():f} {period}" for amount, period in ((limit.per_day, "в день"), (limit.per_month, "в месяц")) if amount]
     choice = OWN_MODELS.format(models=", ".join(limit.models)) if limit.models else ANY_MODEL.format(seller=plans.seller())
     return MONEY.format(amount=" " + " и ".join(sums)) + choice
+
+
+def _strong() -> str:
+    from . import strong
+
+    chosen = strong.settings()
+    return STRONG.format(model=chosen.model, share=f"{(chosen.share * 100).normalize():f}") if chosen else ""
 
 
 def _reviewer() -> str:
@@ -81,7 +93,7 @@ def session_note(session) -> str:
     pilot = config()
     on = {name: pilot.get("agent_tools") is True and pilot.get(name) is True
           for name in ("owner_decides", "cloud_pictures", "roles", "delivery", "self_check", "remember_decisions")}
-    lines = [INTRO, GUARD + CARD * on["owner_decides"], _known(_reviewer), _known(_money),
+    lines = [INTRO, GUARD + CARD * on["owner_decides"], _known(_reviewer), _known(_money), _known(_strong),
              PICTURES * on["cloud_pictures"], ROLE * on["roles"], GROWTH * on["delivery"], SELF * on["self_check"],
              REMEMBER * (on["remember_decisions"] and on["owner_decides"]),
              WINDOWS * (pilot.get("agent_tools") is True and bool(os.environ.get("HERMES_CUA_DRIVER_CMD"))), LANGUAGE * on["delivery"], CHAT * channels.chat_on(),

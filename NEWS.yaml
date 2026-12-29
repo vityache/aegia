@@ -1,4 +1,8 @@
 # What is new in a version, in plain words for its owner. The settings page shows it before an update.
+0.1.2:
+  ru: "Нет подписки или счёта — установка проведёт по шагам с учётом страны. Проще слова при установке. Перед удалением Эгида обычными словами пишет, что именно удалит. Тяжёлые задачи может решать вторая, более сильная модель: её выбирают в настройках."
+  en: "No plan and no account? Setup takes you through it step by step, according to your country. Simpler words during setup. Before deleting, Aegia says in ordinary words what exactly will go. A second, stronger model can do heavy tasks: you pick it in the settings."
+  es: "¿Sin suscripción ni cuenta? La instalación le guía paso a paso según su país. Palabras más sencillas al instalar. Antes de borrar, Aegia dice con palabras corrientes qué se borrará. Un segundo modelo más potente puede hacer las tareas difíciles: se elige en los ajustes."
 0.1.1:
   ru: "Об одном действии спрашивает один раз. На карточках обычные слова, без номеров принципов."
   en: "She asks about one action once. Cards use plain words, without the numbers of principles."

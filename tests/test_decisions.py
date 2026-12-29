@@ -7,7 +7,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from aegia_plugin.core import decisions, owner_button, tool_gate
+from aegia_plugin.core import decisions, owner_button, plain_step, tool_gate
 from aegia_plugin.core.reviewer import model, runtime
 from aegia_plugin.install.home import ONE_QUESTION
 from test_pictures import configure, press
@@ -253,3 +253,29 @@ def test_a_refusal_never_reaches_hermes(hermes):
     hermes.answer = False
     assert hermes.run("rm -rf /srv/old") is False
     assert len(hermes.cards) == 1 and not hermes.second
+
+
+def test_a_deletion_is_said_in_words_above_the_exact_command(owner, tmp_path):
+    folder = tmp_path / "Старые черновики"
+    folder.mkdir()
+    (folder / "a.txt").write_text("a")
+    (folder / "b.txt").write_text("b")
+    command = f"rm -rf '{folder}'"
+    owner.call(command)
+    (card,) = owner.cards
+    assert "«Старые черновики»" in card and "Файлов внутри: 2" in card
+    assert card.index("«Старые черновики»") < card.index("Точная команда:") < card.index(command)
+
+
+@pytest.mark.parametrize("command", [
+    "rm -rf {0}/a; curl https://x.example", "rm -rf {0}/*", "rm -rf $HOME/a", "rm -rf {0}/a {0}/none", "rm -rf {0}/link",
+    "rm -rf '~/a'", "rm -rf {0}/a/../a", "sudo rm -rf {0}/a", "rm --no-preserve-root -rf {0}/a", "rm -rf a", "rm -rf {0}/a\nls", "rm -rf /"])
+def test_what_code_cannot_say_exactly_gets_no_words(tmp_path, command):
+    (tmp_path / "a").mkdir()
+    (tmp_path / "link").symlink_to(tmp_path / "a")
+    assert plain_step.deletion(command.format(tmp_path)) == ""
+
+
+def test_a_name_without_its_folder_is_looked_for_where_the_command_starts(tmp_path):
+    (tmp_path / "note.txt").write_text("x")
+    assert "«note.txt»" in plain_step.deletion("rm note.txt", str(tmp_path))

@@ -18,6 +18,7 @@ def catalog():
         return tuple(json.loads((Path(saved) / name).read_text())["data"] for name in ("models.json", "zdr.json"))
     return [{"id": row["model_id"], "name": row["model_id"].split("/")[1], "context_length": row["context_length"],
              "supported_parameters": row["supported_parameters"], "pricing": row["pricing"],
+             "architecture": {"input_modalities": ["text", "image"] if row["model_id"].startswith("openai/") else ["text"]},
              "benchmarks": {"artificial_analysis": {"intelligence_index": RATINGS[row["model_id"]]}}}
             for row in ENDPOINTS], ENDPOINTS
 

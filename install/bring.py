@@ -31,15 +31,15 @@ WINDOW = os.environ.get("AEGIA_SETUP_WINDOW") == "1"
 LOG = HOME / "setup.log"
 ROOM = 4_000_000_000
 SAY = {
-    "ru": {"2": "2/3 Скачиваю Гермес, на котором она работает…", "3": "3/3 Собираю. Обычно это несколько минут…",
+    "ru": {"2": "2/3 Скачиваю нужные части…", "3": "3/3 Собираю. Обычно это несколько минут…",
            "space": "Нужно около 4 ГБ свободного места в домашней папке.",
            "net": "Не получилось скачать. Проверьте интернет и запустите ту же команду ещё раз: она продолжит с этого места.",
            "build": "Сборка остановилась. Причина записана в файле {log}. Запустите ту же команду ещё раз."},
-    "es": {"2": "2/3 Descargando Hermes, la base de Aegia…", "3": "3/3 Preparando. Suele tardar unos minutos…",
+    "es": {"2": "2/3 Descargando lo necesario…", "3": "3/3 Preparando. Suele tardar unos minutos…",
            "space": "Se necesitan unos 4 GB libres en su carpeta personal.",
            "net": "No se pudo descargar. Compruebe Internet y ejecute el mismo comando otra vez: seguirá desde aquí.",
            "build": "La preparación se detuvo. El motivo está en el archivo {log}. Ejecute el mismo comando otra vez."},
-    "en": {"2": "2/3 Downloading Hermes, which she runs on…", "3": "3/3 Putting it together. This usually takes a few minutes…",
+    "en": {"2": "2/3 Downloading what she needs…", "3": "3/3 Putting it together. This usually takes a few minutes…",
            "space": "About 4 GB of free space is needed in your home folder.",
            "net": "The download did not work. Check the internet and run the same command again: it will go on from here.",
            "build": "Putting it together stopped. The reason is in the file {log}. Run the same command again."}}

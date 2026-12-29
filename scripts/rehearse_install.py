@@ -5,7 +5,8 @@ OpenRouter are the stand's stand-ins; packages come from uv's cache, so no netwo
 The one-command installer itself is run, the page is filled in over HTTP like a browser does.
 
 "telegram" goes through OpenRouter; "chat" is the browser chat on a ChatGPT plan, where nothing is typed at all;
-"nous" is the same chat on a Nous Portal account; "mistral" and "zai" are plans with a key.
+"nous" is the same chat on a Nous Portal account; "mistral", "opencode", "qwen" and "deepseek" are
+services with a key.
 
 With "keeper" at the end Aegia is kept running the way it is done on a Mac and on Windows, without systemd,
 and the installer speaks to a window as on Windows.
@@ -15,7 +16,7 @@ removal, another installation over the data that stayed, and removal for good. W
 older version> that one is installed first, and the update is the real one, to what lies in this
 folder; with AEGIA_REHEARSE_SITE=https://aegia.dev it is fetched from there.
 
-Usage: rehearse_install.py <empty folder with a short path> telegram|chat|nous|mistral|zai [port] [keeper]
+Usage: rehearse_install.py <empty folder with a short path> telegram|chat|nous|mistral|opencode|qwen|deepseek [port] [keeper]
 """
 
 import asyncio
@@ -34,6 +35,7 @@ sys.path.insert(0, str(Path(__file__).parent))
 ROOT = Path(__file__).resolve().parents[1]
 TOKEN = "1234567:AAEstandonlystandonlystandonlystand0"
 ANSWER = "Проверка стенда завершена"
+KEYS = ("mistral", "opencode", "qwen", "deepseek")
 
 
 def make_hermes(root):
@@ -89,7 +91,7 @@ async def drive(home, fake, shown, way):
             await until(confirmed, 20, "the Portal sign-in did not finish")
             model = (await post("/models", {"access": "nous"}))["models"][0]["id"]
             await installed({"chat": True, "access": "nous", "model": model, "per_day": "4"})
-        if way in ("mistral", "zai"):
+        if way in KEYS:
             await post("/key/" + way, {"key": "stand-only-plan-key-nothing-real"})
             async with browser.get(f"{origin}/{way}/models") as answer:
                 model = (await answer.json())["models"][0]["id"]
@@ -346,7 +348,7 @@ def main():
     if len(given) < 2:
         raise SystemExit(__doc__)
     folder, way, port = Path(given[0]).resolve(), given[1], int(given[2]) if len(given) > 2 else 8799
-    if way not in ("telegram", "chat", "nous", "mistral", "zai") or port in (8765, 8766, 8787, 8788) or folder.exists() and any(folder.iterdir()):
+    if way not in ("telegram", "chat", "nous", *KEYS) or port in (8765, 8766, 8787, 8788) or folder.exists() and any(folder.iterdir()):
         raise SystemExit(__doc__)
     real, home, run = Path.home(), folder / "home", folder / "run"
     for path in (home, run, folder / "telegram", folder / "tools"):

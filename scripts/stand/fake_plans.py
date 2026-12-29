@@ -1,4 +1,4 @@
-"""Mistral and Z.ai with a key, as Hermes meets them by itself. Nothing leaves the computer."""
+"""The services with a key, as Hermes meets them by itself. Nothing leaves the computer."""
 
 import json
 import re
@@ -7,7 +7,9 @@ import time
 from aiohttp import web
 
 KEY = "stand-only-plan-key-nothing-real"
-MODELS = {"mistral-large-latest", "mistral-small-latest", "glm-5.4", "glm-5.3-flash"}
+OTHERS = ("glm-5.3-flash", "glm-5.4", "glm-5.3", "glm-4.5-flash", "glm-5v-turbo", "kimi-k3", "minimax-m4", "gpt-6-luna", "deepseek-flash", "deepseek-v4-pro",
+          "auto", "qwen4-max", "qwen3.8-flash", "qwen3-vl-plus")
+MODELS = {"mistral-large-latest", "mistral-small-latest", *OTHERS}
 
 
 class Plans:
@@ -26,7 +28,7 @@ class Plans:
             {"id": "mistral-small-4-0", "aliases": ["mistral-small-latest"], "capabilities": able, "deprecation": None},
             {"id": "mistral-medium-3-5", "aliases": ["mistral-medium-latest"], "capabilities": able, "deprecation": "2026-10-31"},
             {"id": "mistral-ocr-latest", "capabilities": {"completion_chat": False}},
-            *({"id": name} for name in ("glm-5.3-flash", "glm-5.4", "glm-5.3", "glm-4.5-flash", "glm-5v-turbo"))]})
+            *({"id": name} for name in OTHERS)]})
 
     async def chat(self, request):
         if request.headers.get("Authorization") != f"Bearer {KEY}":

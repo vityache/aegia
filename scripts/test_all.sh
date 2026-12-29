@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # The whole suite in independent parts, side by side. Each stand part owns its
 # port, so parts never share a fake Telegram. Every test runs exactly once.
+# AEGIA_STAND_PORTS="8911 8913 ..." lets two runs live side by side.
 # AEGIA_CANDIDATE_VENV=<venv> tries another Hermes before it becomes Aegia's own.
 set -uo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
@@ -9,7 +10,7 @@ mkdir -p "$logs"
 venv="${AEGIA_CANDIDATE_VENV:-$HOME/.aegia/venv}"
 mapfile -t stand < <(grep -lE "test_stand|measure_imports|stand\.run" tests/test_*.py | sort)
 mapfile -t plain < <(comm -23 <(ls tests/test_*.py | sort) <(printf '%s\n' "${stand[@]}"))
-ports=(8787 8791 8793 8795 8797 8807)
+read -ra ports <<<"${AEGIA_STAND_PORTS:-8787 8791 8793 8795 8797 8807}"
 bash scripts/test.sh --candidate-venv "$venv" "${plain[@]}" >"$logs/plain.log" 2>&1 & pids=($!)
 # Whole stand scenarios take most of the time: deal them out one by one.
 HERMES_HOME="$logs/collect" PYTHONDONTWRITEBYTECODE=1 "$venv/bin/python" -m pytest --co -q \

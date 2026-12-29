@@ -35,7 +35,7 @@ async def main(args):
         prices = openrouter_route.Catalog(fixture_catalog, limits.settings)
         await prices.refresh()
         app = budget_adapter.build_app(endpoint, CREDENTIAL, prices.route, listing=prices.listing,
-                                       main_model=budget_adapter.configured_model)
+                                       main_model=budget_adapter.configured_model, strong_route=prices.strong)
     else:
         app = budget_adapter.build_app(endpoint, CREDENTIAL, simulated_route, contract=None)
     await budget_adapter.serve(app, args.port, args.ready)

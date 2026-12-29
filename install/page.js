@@ -5,25 +5,49 @@ const KINDS = ["memory", "manners", "skills", "jobs"];
 const saved = { step: "where", chat: false, telegram: false, access: "", model: "", amount: "", ...JSON.parse(sessionStorage.answers || "{}") };
 const keep = changes => { Object.assign(saved, changes); sessionStorage.answers = JSON.stringify(saved); };
 let lang = sessionStorage.lang || "", words = {}, state = {}, list = null, terms = null, plans = null;
-let loading = false, loadedPrivate = null, asked = 0, drawnQr = null, unticked = new Set(), profile = null, drawnMove = null, drawnGuide = null;
+let loading = false, loadedPrivate = null, asked = 0, drawnQr = null, unticked = new Set(), profile = null, drawnMove = null, drawnGuide = null, drawnExtra = null;
 
 // Where each way of paying is arranged. The words are in words.yaml under help_<name>_.
 const GUIDES = {
   free: { name: "OpenRouter", access: "free" },
+  nocard: { name: "DeepSeek", access: "free", link: "https://platform.deepseek.com/top_up" },
   router: { name: "OpenRouter", access: "pay", site: "https://openrouter.ai/settings/credits" },
   chatgpt: { name: "ChatGPT", access: "chatgpt", site: "https://chatgpt.com/pricing",
     link: "https://help.openai.com/en/articles/7947663-chatgpt-supported-countries" },
   grok: { name: "Grok", access: "grok", site: "https://grok.com/plans" },
   mistral: { name: "Mistral", access: "mistral", site: "https://chat.mistral.ai/upgrade/plans", link: "https://admin.mistral.ai/subscription" },
-  zai: { name: "Z.ai", access: "zai", site: "https://z.ai/subscribe" },
-  minimax: { name: "MiniMax", access: "minimax", site: "https://www.minimax.io/m-plan", link: "https://platform.minimax.io/console/plan" },
+  opencode: { name: "OpenCode Go", access: "opencode", site: "https://opencode.ai/go", link: "https://opencode.ai/console" },
+  deepseek: { name: "DeepSeek", access: "deepseek", site: "https://platform.deepseek.com/top_up", link: "https://platform.deepseek.com/usage" },
+  qwen: { name: "Qwen", access: "qwen", site: "https://modelstudio.console.alibabacloud.com/subscription/token-plan/personal",
+    link: "https://modelstudio.console.alibabacloud.com/subscription/token-plan/personal" },
   nous: { name: "Nous Portal", access: "nous", site: "https://portal.nousresearch.com/", link: "https://portal.nousresearch.com/manage-subscription" },
 };
-const HELP = { pay: { nothing: "free", used: "router", month: "" }, like: { known: "chatgpt", x: "grok", europe: "mistral", many: "nous" } };
+const HELP = { pay: ["nothing", "used", "month"], way: ["card", "wallet", "paypal", "upi", "pix", "crypto", "none"], like: ["known", "x", "europe", "many"] };
+// Who takes which money, by the services' own pages. "!" marks the nearest thing when nothing fits the answer exactly.
+const WAYS = { used: { card: "router", wallet: "deepseek", paypal: "deepseek", upi: "opencode!", pix: "opencode!", crypto: "router", none: "nocard" },
+  month: { card: "", wallet: "opencode", paypal: "deepseek!", upi: "opencode", pix: "opencode", crypto: "router!", none: "nocard" } };
+const LIKE = { known: "chatgpt", x: "grok", europe: "mistral", many: "opencode" };
+const advised = help => !help?.pay ? "" : help.pay === "nothing" ? "free" : WAYS[help.pay][help.way] || (help.way === "card" && LIKE[help.like]) || "";
+const LOCAL = { upi: "IN", pix: "BR" };  // paid with at home only
+// Where OpenAI lets people in, by its own list of December 2026: https://help.openai.com/en/articles/7947663
+const CHATGPT = ("AD AE AF AG AL AM AO AR AT AU AW AX AZ BA BB BD BE BF BG BH BI BJ BL BM BN BO BR BS BT BW BZ CA CD CF CG CH CI CL CM CO CR CV CY CZ " +
+  "DE DJ DK DM DO DZ EC EE EG ER ES ET FI FJ FM FO FR GA GB GD GE GF GH GL GM GN GP GQ GR GT GW GY HN HR HT HU ID IE IL IN IQ IS IT JM " +
+  "JO JP KE KG KH KI KM KN KR KW KY KZ LA LB LC LI LK LR LS LT LU LV LY MA MC MD ME MF MG MH MK ML MM MN MQ MR MT MU MV MW MX MY MZ NA " +
+  "NC NE NG NI NL NO NP NR NZ OM PA PE PF PG PH PK PL PM PS PT PW PY QA RE RO RS RW SA SB SC SD SE SG SH SI SJ SK SL SM SN SO SR SS ST " +
+  "SV SZ TD TG TH TJ TL TM TN TO TR TT TV TW TZ UA UG US UY UZ VA VC VN VU WF WS YE YT ZA ZM ZW").split(" ");
+const ELSEWHERE = "AI AS BQ BY CC CK CN CU CW CX EH FK GG GI GU HK IM IO IR JE KP MO MP MS NF NU PN PR RU SX SY TC TK VE VG VI XK".split(" ");
+// Only these two say in public where they work. The others do not, and the page tells so instead of promising.
+const OPEN = { chatgpt: place => CHATGPT.includes(place), mistral: place => !["CU", "IR", "KP", "SY"].includes(place) };
+const closed = (guide, place = saved.country) => Boolean(place && OPEN[guide] && !OPEN[guide](place));
+const offered = { way: value => !LOCAL[value] || LOCAL[value] === saved.country, like: value => !closed(LIKE[value]), pay: () => true };
+// Chosen by somebody before they left the list. They keep working and are shown only to those who use them.
+const RETIRED = ["zai", "minimax"];
 const DEVICES = { grok: "Grok", nous: "Nous Portal", minimax: "MiniMax" };
 // These plans have no sign-in button for other programs, only a key.
-const KEYS = { mistral: ["Mistral", "https://admin.mistral.ai/organization/api-keys"], zai: ["Z.ai", "https://z.ai/manage-apikey/apikey-list"] };
-const OTHERS = { ...DEVICES, mistral: "Mistral", zai: "Z.ai" };
+const KEYS = { mistral: ["Mistral", "https://admin.mistral.ai/organization/api-keys"], zai: ["Z.ai", "https://z.ai/manage-apikey/apikey-list"],
+  opencode: ["OpenCode Go", "https://opencode.ai/console"], deepseek: ["DeepSeek", "https://platform.deepseek.com/api_keys"],
+  qwen: ["Qwen", "https://modelstudio.console.alibabacloud.com/subscription/token-plan/personal"] };
+const OTHERS = { ...DEVICES, ...Object.fromEntries(Object.entries(KEYS).map(([id, [name]]) => [id, name])) };
 const CREDIT = { pay: ["OpenRouter", "https://openrouter.ai/settings/credits"], nous: ["Nous Portal", "https://portal.nousresearch.com/billing"] };
 
 const say = (key, values = {}) => (words["page_" + key] || "").replace(/\{(\w+)\}/g, (_, name) => values[name] ?? "");
@@ -42,8 +66,11 @@ async function call(path, body) {
 }
 
 async function speak() {
-  const answer = await (await fetch("/words" + (lang ? "?lang=" + encodeURIComponent(lang) : ""))).json();
+  const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  const answer = await (await fetch("/words?" + new URLSearchParams({ ...(lang && { lang }), zone }))).json();
+  if (!saved.country && answer.country) keep({ country: answer.country });
   lang = answer.lang;
+  drawnGuide = null; $("country").lang = "";  // both may have been drawn with the words of the former language
   words = answer.words;
   document.documentElement.lang = answer.written.includes(lang) ? lang : "en";
   document.title = say(state.settings ? "over" : "title");
@@ -80,6 +107,7 @@ function choice(row, kind, note) {
 const called = row => row.name.replace(/^([^:]+): \1 /, "$1 ");  // "DeepSeek: DeepSeek V4"
 const free = () => saved.access === "free";
 const fixed = () => saved.access === "chatgpt" || saved.access !== "nous" && saved.access in OTHERS;  // a plan pays, so there are no sums
+const talkOnly = access => (state.talk_only || []).includes(access) ? say("talk_only", { service: OTHERS[access] }) : "";  // the plan's own rules
 const priced = () => saved.access === "pay" || saved.access === "nous";
 
 function drawModels() {
@@ -93,8 +121,55 @@ function drawModels() {
   if (!saved.model && picks.length) choose(picks[0].id);
 }
 
+// The strong model and the helpers. The lists are made again only when they would differ, so a choice in progress stays open.
+function fill(select, value, first, rows, advised = []) {
+  const option = row => new Option(`${called(row)} · ${row.cost ? money(row.cost * 100) : say("cost_free")}`, row.id);
+  const group = (name, items) => { const box = document.createElement("optgroup"); box.label = name; box.append(...items.map(option)); return box; };
+  select.replaceChildren(...first.map(([id, name]) => new Option(name, id)), ...(value && value !== "*" && !rows.some(row => row.id === value) ? [new Option(value, value)] : []),
+    ...(advised.length ? [group(say("extra_advised"), advised)] : []), group(say("all", { count: rows.length }), rows));
+  select.value = value;
+}
+
+const helperBoxes = () => [...$("extra-helpers").querySelectorAll("select")];
+
+function drawExtra() {
+  const on = Boolean(state.settings && saved.access === "pay" && saved.extra && list?.models.length);
+  show("extra", on);
+  if (!on) return;
+  if (drawnExtra !== list || $("extra").lang !== lang) {
+    const { models, picks } = list, { strong, share, helpers } = saved.extra;
+    drawnExtra = list; $("extra").lang = lang;
+    fill($("extra-strong"), strong, [["", say("extra_none")]], models, picks.filter(row => ["middle", "strong"].includes(row.pick)));
+    $("extra-share").replaceChildren(...state.settings.extras.shares.map(part => new Option(new Intl.NumberFormat(lang, { style: "percent" }).format(part), part)));
+    $("extra-share").value = share;
+    $("extra-helpers").replaceChildren(...Object.entries(helpers).map(([name, model]) => {
+      const box = document.createElement("div"), label = document.createElement("label"), select = document.createElement("select");
+      label.className = "field"; label.htmlFor = select.id = "helper-" + name; label.textContent = say("helper_" + name);
+      select.name = name; select.onchange = keepExtra;
+      fill(select, model ?? "*", [["", say("extra_same")], ...(state.settings.extras.helpers[name] === null ? [["*", say("extra_mixed")]] : [])],
+        models.filter(row => name !== "pictures" || row.sees));
+      box.append(label, select);
+      return box;
+    }));
+  }
+  const strong = list.models.find(row => row.id === saved.extra.strong), sum = amount() * Number(saved.extra.share);
+  tell("extra-price", strong && say("cost", { cost: money(strong.cost * 100) }));
+  show("extra-share-box", Boolean(saved.extra.strong));
+  tell("extra-sum", sum > 0 && say("extra_share_sum", { sum: money(sum) }));
+}
+
+function keepExtra() {
+  keep({ extra: { strong: $("extra-strong").value, share: $("extra-share").value,
+    helpers: Object.fromEntries(helperBoxes().map(box => [box.name, box.value === "*" ? null : box.value])) } });
+  draw();
+}
+
 function drawPlans() {
-  $("picks").replaceChildren(...plans.map(row => choice(row, "plan", lang === "en" ? row.about : "")));
+  const row = (item, name) => choice(item, name, lang === "en" ? item.about : ""), more = plans.filter(item => item.more);
+  $("picks").replaceChildren(...plans.filter(item => !item.more).map(item => row(item, "plan")));
+  $("more").replaceChildren(...more.map(item => row(item, "plan")));
+  $("more-count").textContent = say("more", { count: more.length });
+  if (more.some(item => item.id === saved.model)) $("more-box").open = true;
   if (!plans.some(row => row.id === saved.model)) choose(plans[0].id);
 }
 
@@ -231,6 +306,7 @@ function drawSummary() {
   const rows = [["where", [saved.chat && say("chat"), saved.telegram && "Telegram, @" + state.bot].filter(Boolean).join("; "), "where"],
     ["model", `${modelName()}. ${say({ chatgpt: "plan" }[saved.access] || saved.access)}`, "model"]];
   if (priced()) rows.push(["ceiling", say("last_sum", { sum: money(amount()) }), "model"]);
+  if (talkOnly(saved.access)) rows.push(["timetable", talkOnly(saved.access), "brain"]);
   if (source) rows.push(["move", taken.map(kind => say("move_" + kind, { count: source[kind].length }).split(/[:.(]/)[0]).join(", ") || say("last_nothing"), "move"]);
   $("summary").replaceChildren(...rows.map(([key, value, step]) => {
     const row = document.createElement("div"), name = document.createElement("dt"), text = document.createElement("dd"), change = document.createElement("button");
@@ -263,6 +339,8 @@ function drawOver() {
   $("over-restart").className = now.well === false ? "" : "quiet";
   const name = { openrouter: "OpenRouter", chatgpt: "ChatGPT", ...OTHERS }[now.access];
   $("over-model").textContent = [now.model, name, now.free ? say("cost_free") : now.per_day && say("last_sum", { sum: money(Number(now.per_day)) })].filter(Boolean).join(" · ");
+  tell("over-timetable", talkOnly(now.access));
+  tell("over-strong", now.extras.strong && say("extra_now", { model: now.extras.strong }));
   $("over-places").replaceChildren(...["aegia_chat", "telegram"].map(id => {
     const on = id === "telegram" ? state.telegram : state.chat, last = !(state.telegram && state.chat);
     const row = document.createElement("div"), title = document.createElement("dt"), text = document.createElement("dd"), button = document.createElement("button");
@@ -350,6 +428,7 @@ function draw() {
   const step = saved.step, at = all.indexOf(step);
   document.querySelectorAll(".screen").forEach(item => { item.hidden = item.dataset.step !== step; });
   $("count").textContent = step === "help" || inside ? "" : say("count", { now: at + 1, all: all.length });
+  document.querySelectorAll(".unsure").forEach(item => { item.hidden = Boolean(inside); });
   $("pick-chat").setAttribute("aria-pressed", saved.chat);
   $("pick-telegram").setAttribute("aria-pressed", saved.telegram);
   for (const name of ["chat", "telegram"]) $("pick-" + name).querySelector(".go").textContent = say(saved[name] ? "chosen" : "choose");
@@ -362,11 +441,13 @@ function draw() {
   if (state.link) $("bot-link").href = state.link;
 
   const plan = fixed();
-  for (const [id, access, there] of [["chatgpt", "chatgpt", state.plan], ["pay", "pay", state.key], ["free", "free", state.key]]) {
-    $("brain-" + id).setAttribute("aria-pressed", saved.access === access && signed());
-    if (there) $("brain-" + id).querySelector(".go").textContent = say(saved.access === access ? "chosen" : "choose");
-  }
-  for (const access of Object.keys(OTHERS)) $("brain-" + access).setAttribute("aria-pressed", saved.access === access && signed());
+  if (state.key) $("brain-free").querySelector(".go").textContent = say(free() ? "chosen" : "choose");
+  const own = Boolean(saved.own || saved.access && !free());
+  show("own", own);
+  $("brain-own").setAttribute("aria-expanded", own);
+  $("brain-own").setAttribute("aria-pressed", own);
+  for (const name of RETIRED) show("brain-" + name, inside?.access === name);
+  for (const access of ["chatgpt", "pay", "free", ...Object.keys(OTHERS)]) $("brain-" + access).setAttribute("aria-pressed", saved.access === access && signed());
   const waits = DEVICES[saved.access] && state.devices?.[saved.access];
   show("device-wait", Boolean(waits && waits.code && !waits.signed));
   if (waits?.code) {
@@ -380,13 +461,17 @@ function draw() {
     $("plan-key-label").textContent = say("plan_key_field", { service: wanted[0] });
     $("plan-key-page").textContent = say("plan_key_open", { service: wanted[0] });
     $("plan-key-page").href = wanted[1];
+    tell("plan-key-timetable", talkOnly(saved.access));
+    $("plan-key-none").textContent = say("plan_key_none", { service: wanted[0] });
+    show("plan-key-none", Boolean(GUIDES[saved.access]));
   }
   tell("device-trouble", waits && !waits.signed ? waits.trouble : "");
   if (step === "help") drawHelp();
   if (step === "model") {
     loadModels();
+    tell("model-timetable", talkOnly(saved.access));
     $("model-lead").hidden = plan && plans?.length === 0;
-    $("model-lead").textContent = OTHERS[saved.access] && plan ? say("direct_ready", { service: OTHERS[saved.access] }) : plan ? say("plan_ready", { email: state.plan?.email || "ChatGPT" }) : say(free() ? "free_ready" : "pay_ready");
+    $("model-lead").textContent = OTHERS[saved.access] && plan ? say(saved.access === "deepseek" ? "balance_ready" : "direct_ready", { service: OTHERS[saved.access] }) : plan ? say("plan_ready", { email: state.plan?.email || "ChatGPT" }) : say(free() ? "free_ready" : "pay_ready");
     show("key-empty", saved.access === "pay" ? state.account?.empty === true : saved.access === "nous" && state.nous_empty === true);
     if (priced()) {
       $("key-empty-how").textContent = say("key_empty", { service: CREDIT[saved.access][0] });
@@ -395,8 +480,11 @@ function draw() {
     show("private-box", saved.access !== "nous");
     show("cost-note", priced());
     show("renew-box", Boolean(inside) || !$("model-trouble").hidden);
+    show("model-none", !$("model-trouble").hidden && Boolean(GUIDES[saved.access === "pay" ? "router" : saved.access]));
     show("usage", saved.access === "chatgpt" && plans?.length !== 0);
     if (plan) show("all-box", false);
+    drawExtra();
+    show("more-box", plan && Boolean(plans?.some(item => item.more)));
     show("ceiling", priced() && Boolean(terms));
     const sum = amount(), low = sum > 0 && terms && sum < terms.floor;
     tell("amount-low", low ? say("ceiling_low", { floor: money(terms.floor) }) : "");
@@ -413,12 +501,22 @@ function draw() {
 
 function drawHelp() {
   const pick = (question, value) => {
-    keep(question === "pay" ? { help: { pay: value }, guide: HELP.pay[value] } : { help: { ...saved.help, like: value }, guide: HELP.like[value] });
+    const help = question === "pay" ? { pay: value } : question === "way" ? { pay: saved.help.pay, way: value } : { ...saved.help, like: value };
+    const [guide, instead] = advised(help).split(/(?=!)/);
+    keep({ help, guide, instead: Boolean(instead), done: 0 });
     draw();
-    $(saved.guide ? "guide" : "help-like-box").scrollIntoView({ block: "nearest" });
+    $(guide ? "guide" : help.way ? "help-like-box" : "help-way-box").scrollIntoView({ block: "nearest" });
   };
+  if ($("country").lang !== lang) {
+    const called = new Intl.DisplayNames([lang, "en"], { type: "region" }), known = [...CHATGPT, ...ELSEWHERE].map(place => [called.of(place), place]);
+    known.sort((one, other) => one[0].localeCompare(other[0], lang));
+    $("country").replaceChildren(new Option(say("help_where_pick"), ""), ...known.map(([name, place]) => new Option(name, place)));
+    $("country").lang = lang;
+  }
+  $("country").value = saved.country || "";
+  show("help-pay-box", Boolean(saved.country));
   for (const question of Object.keys(HELP)) {
-    if (!$("help-" + question).childElementCount) $("help-" + question).append(...Object.keys(HELP[question]).map(value => {
+    if (!$("help-" + question).childElementCount) $("help-" + question).append(...HELP[question].map(value => {
       const box = document.createElement("label"), radio = document.createElement("input"), text = document.createElement("span");
       box.className = "choice"; radio.type = "radio"; radio.name = "help-" + question; radio.value = value;
       radio.onchange = () => pick(question, value);
@@ -428,25 +526,56 @@ function drawHelp() {
     $("help-" + question).querySelectorAll("input").forEach(radio => {
       radio.checked = saved.help?.[question] === radio.value;
       radio.nextSibling.textContent = say(`help_${question}_${radio.value}`);
+      radio.parentNode.hidden = !offered[question](radio.value);
     });
   }
-  show("help-like-box", saved.help?.pay === "month");
-  const guide = GUIDES[saved.guide], mark = saved.guide + lang;
+  show("help-way-box", ["used", "month"].includes(saved.help?.pay));
+  show("help-like-box", saved.help?.pay === "month" && saved.help.way === "card");
+  show("guide-instead", Boolean(saved.instead));
+  const guide = GUIDES[saved.guide], at = saved.done || 0, mark = [saved.guide, lang, saved.country, saved.help?.way, at].join();
   show("guide", Boolean(guide));
   if (!guide || mark === drawnGuide) return;
   drawnGuide = mark;
   const told = part => say(`help_${saved.guide}_${part}`);
   $("guide-name").textContent = title(saved.guide);
   for (const part of ["why", "price", "end"]) $("guide-" + part).textContent = told(part);
-  $("guide-steps").replaceChildren(...told("steps").split("\n").map(text => { const row = document.createElement("li"); row.textContent = text; return row; }));
+  const here = saved.country && $("country").selectedOptions[0].textContent, shut = closed(saved.guide);
+  tell("guide-place", here && say(shut ? "help_place_no" : OPEN[saved.guide] && saved.guide === "chatgpt" ? "help_place_yes" : "help_place_unknown", { country: here, service: guide.name }));
+  $("guide-place").className = shut ? "warn" : "small soft";
+  // The way to pay was asked, so only that way is told.
+  const steps = say(`help_${saved.guide}_steps`, { pay: told("by_" + saved.help?.way) || told("by") }).split("\n");
+  $("guide").insertBefore($("guide-do"), $("guide-more"));
+  const rows = steps.map((text, number) => {
+    const row = document.createElement("li"), words = document.createElement("span");
+    words.textContent = text;
+    row.append(words);
+    // On the service's site there is something to do at every step. Without it all is done by one button.
+    if (guide.site) { row.className = number < at ? "done" : number === at ? "now" : "later"; if (number === at) row.setAttribute("aria-current", "step"); }
+    return row;
+  });
+  $("guide-steps").replaceChildren(...rows);
+  if (guide.site) rows[at].append($("guide-do"));
+  const last = !guide.site || at === steps.length - 1;
+  show("guide-steps", !shut);
+  show("guide-do", !shut);
+  show("guide-next", !last);
+  // First comes the site, then the word that it is done.
+  $("guide-site").classList.toggle("quiet", at > 0);
+  $("guide-next").classList.toggle("quiet", at === 0);
+  $("guide-next").before(...at === 0 ? [$("guide-site")] : []);
+  if (at > 0) $("guide-go").after($("guide-site"));
+  show("guide-undo", Boolean(guide.site) && at > 0);
+  show("guide-go", last);
+  show("guide-else", saved.guide !== "free");
+  tell("guide-timetable", talkOnly(guide.access));
   show("guide-more", Boolean(guide.link));
   if (guide.link) { $("guide-link").href = guide.link; $("guide-link").textContent = told("link"); }
-  show("guide-site", Boolean(guide.site));
+  show("guide-site", Boolean(guide.site) && !last);
   if (guide.site) { $("guide-site").href = guide.site; $("guide-site").textContent = say("help_site", { service: guide.name }); }
-  $("guide-others").replaceChildren(...Object.keys(GUIDES).filter(name => name !== saved.guide).map(name => {
+  $("guide-others").replaceChildren(...Object.keys(GUIDES).filter(name => name !== saved.guide && !closed(name)).map(name => {
     const button = document.createElement("button");
     button.className = "quiet"; button.type = "button"; button.textContent = title(name);
-    button.onclick = () => { keep({ guide: name, help: {} }); draw(); $("guide").scrollIntoView({ block: "start" }); };
+    button.onclick = () => { lead(name); };
     return button;
   }));
 }
@@ -541,9 +670,34 @@ $("over-brain").onclick = () => {
   const now = state.settings, access = now.access === "openrouter" ? now.free ? "free" : "pay" : now.access;
   list = plans = terms = null; loadedPrivate = null;
   $("amount").value = now.free ? "" : now.per_day;
-  ask("brain", "model", { access, model: now.model, amount: now.free ? "" : now.per_day });
+  ask("brain", "model", { access, model: now.model, amount: now.free ? "" : now.per_day, extra: now.extras });
 };
+$("brain-own").onclick = () => { keep({ own: $("own").hidden || Boolean(saved.access && !free()) }); draw(); if (saved.own) $("own").scrollIntoView({ block: "nearest" }); };
 $("help-open").onclick = () => go("help");
+// Straight to the steps of one service, without the questions.
+function lead(guide) {
+  keep({ guide, help: {}, instead: false, done: 0 });
+  go("help");
+  $("guide").scrollIntoView({ block: "start" });
+}
+const walk = step => { keep({ done: (saved.done || 0) + step }); draw(); $("guide-steps").querySelector("[aria-current]").scrollIntoView({ block: "center" }); };
+$("country").onchange = () => {
+  keep({ country: $("country").value });
+  // An answer that does not exist in this country is asked again.
+  if (!offered.way(saved.help?.way) || !offered.like(saved.help?.like)) keep({ help: { pay: saved.help.pay }, guide: "", done: 0 });
+  draw();
+};
+$("own-none").onclick = () => go("help");
+$("plan-key-none").onclick = () => lead(saved.access);
+$("model-none").onclick = () => lead(saved.access === "pay" ? "router" : saved.access);
+$("guide-next").onclick = () => walk(1);
+$("guide-undo").onclick = () => walk(-1);
+$("guide-else").onclick = () => {
+  const pay = saved.help?.pay;
+  keep({ help: pay && pay !== "nothing" ? { pay } : {}, guide: "", instead: false, done: 0 });
+  draw();
+  $(saved.help.pay ? "help-way-box" : "help-pay-box").scrollIntoView({ block: "center" });
+};
 $("guide-go").onclick = () => { const access = GUIDES[saved.guide].access; go("brain"); $("brain-" + access).click(); };
 $("renew").onclick = () => {
   renew = saved.access;
@@ -566,6 +720,7 @@ $("plan-key-go").onclick = () => press("plan-key-go", "plan-key-trouble", async 
 });
 $("plan-key-value").onkeydown = event => { if (event.key === "Enter") $("plan-key-go").click(); };
 $("private").onchange = () => loadModels();
+$("extra-strong").onchange = $("extra-share").onchange = keepExtra;
 $("search").oninput = () => list && drawModels();
 $("amount").value = saved.amount;
 $("amount").oninput = () => { keep({ amount: $("amount").value }); draw(); };
@@ -576,7 +731,7 @@ $("back").onclick = () => {
   before ? go(before) : ask("over", "over");
 };
 const thinking = () => ({ access: fixed() || saved.access === "nous" ? saved.access : "openrouter", model: saved.model, private: $("private").checked,
-  per_day: $("amount").value });
+  per_day: $("amount").value, ...(state.settings && saved.access === "pay" && saved.extra && { extras: saved.extra }) });
 $("next").onclick = () => {
   const all = steps(), following = all[all.indexOf(saved.step) + 1];
   if (following) return go(following);

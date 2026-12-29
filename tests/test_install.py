@@ -16,7 +16,7 @@ from aiohttp.test_utils import TestServer
 import pytest
 import yaml
 
-from aegia_plugin.core import budget_adapter, limits
+from aegia_plugin.core import budget_adapter, direct_plans, limits, plans
 from aegia_plugin.install import home as homes, move, page, services, words
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -142,10 +142,10 @@ def test_hermes_resolves_every_access_without_guessing(new_home, access, monkeyp
         monkeypatch.setenv(*line.split("=", 1))
     found = runtime_provider.resolve_runtime_provider(requested=homes.ACCESS[access][0])
     assert found["api_mode"] == homes.ACCESS[access][1]
-    there = {"grok": "https://cli-chat-proxy.grok.com", "minimax": "https://api.minimax.io/anthropic", "mistral": "https://api.mistral.ai/v1",
-             "zai": "https://api.z.ai/api/coding/paas/v4"}  # the other Z.ai address spends the wallet and not the plan
+    there = {"grok": "https://cli-chat-proxy.grok.com", "minimax": "https://api.minimax.io/anthropic",
+             **{name: service.base for name, service in direct_plans.KEYS.items()}}  # another address of theirs may spend the wallet and not the plan
     assert found["base_url"].startswith(there.get(access, "http://127.0.0.1:8790/llm/v1"))
-    if access in ("mistral", "zai"):
+    if access in direct_plans.KEYS:
         assert found["api_key"] == fake_openrouter.KEY
 
 
@@ -500,7 +500,8 @@ def test_a_grok_plan_that_admits_no_other_programs_is_told_at_once(new_home, tmp
     asyncio.run(run())
 
 
-@pytest.mark.parametrize("service, first", [("mistral", "mistral-large-latest"), ("zai", "glm-5.4")])
+@pytest.mark.parametrize("service, first", [("mistral", "mistral-large-latest"), ("zai", "glm-5.4"), ("opencode", "kimi-k3"),
+                                            ("qwen", "auto"), ("deepseek", "deepseek-flash")])
 def test_a_plan_with_a_key_is_checked_before_it_is_kept(new_home, tmp_path, service, first):
     async def run():
         async with opened(new_home, tmp_path / "none") as (setup, telegram, call, link):
@@ -510,7 +511,8 @@ def test_a_plan_with_a_key_is_checked_before_it_is_kept(new_home, tmp_path, serv
             for key, words_of in (("", "whole key"), ("two words and more of them", "whole key"), ("a-key-nobody-knows-0000", "did not accept")):
                 status, answer = await call(f"/key/{service}?lang=en", {"key": key})
                 assert status == 400 and words_of in answer["trouble"], key
-            for change, words_of in (({"wallet": True}, "no plan"), ({"status": 402}, "no plan"), ({"status": 500}, "later")):
+            missing = "balance is empty" if service == "deepseek" else "no plan"
+            for change, words_of in (({"wallet": True}, missing), ({"status": 402}, missing), ({"status": 500}, "later")):
                 setup.plans.changes = change
                 status, answer = await call(f"/key/{service}?lang=en", {"key": fake_plans.KEY})
                 assert status == 400 and words_of in answer["trouble"], change
@@ -519,14 +521,149 @@ def test_a_plan_with_a_key_is_checked_before_it_is_kept(new_home, tmp_path, serv
             assert (await call(f"/key/{service}", {"key": f" {fake_plans.KEY}\n"}))[0] == 200
             seen = (await call("/state"))[1]
             assert seen["keys"] == [service] and fake_plans.KEY not in json.dumps(seen)
-            listed = [row["id"] for row in (await call(f"/{service}/models"))[1]["models"]]
-            assert listed[0] == first and not {"mistral-medium-latest", "mistral-ocr-latest", "glm-5v-turbo"} & set(listed)
+            listed = [row["id"] for row in (await call(f"/{service}/models"))[1]["models"] if not row["more"]]
+            assert listed[0] == first and not {"mistral-medium-latest", "mistral-ocr-latest", "glm-5v-turbo", "gpt-6-luna", "minimax-m4", "qwen3-vl-plus"} & set(listed)
             assert (await call("/finish", wish))[0] == 200
             await until(lambda: setup.done or setup.failed)
             assert setup.done, setup.failed
             holders = {path.name for path in new_home.rglob("*") if path.is_file() and fake_plans.KEY in path.read_text(errors="ignore")}
             assert holders == {".env"} and stat.S_IMODE((new_home / ".env").stat().st_mode) == 0o600
     asyncio.run(run())
+
+
+def test_an_experienced_owner_takes_any_model_that_talks(new_home, tmp_path):
+    async def run():
+        async with opened(new_home, tmp_path / "none") as (setup, telegram, call, link):
+            await call(link.split(str(setup.port))[1])
+            assert (await call("/key/mistral", {"key": fake_plans.KEY}))[0] == 200
+            rows = {row["id"]: row for row in (await call("/mistral/models"))[1]["models"]}
+            # What we suggest stands apart from the rest; what cannot talk or is leaving is not offered at all.
+            assert not rows["mistral-large-latest"]["more"] and not {"mistral-ocr-latest", "mistral-medium-3-5", "mistral-large-4-0"} & set(rows)
+            assert (await call("/key/qwen", {"key": fake_plans.KEY}))[0] == 200
+            rest = [row["id"] for row in (await call("/qwen/models"))[1]["models"] if row["more"]]
+            wish = {"chat": True, "access": "qwen", "model": rest[0], "language": "en"}
+            setup.plans.changes = {"status": 400}
+            status, answer = await call("/finish?lang=en", wish)
+            assert status == 400 and rest[0] in answer["trouble"]
+            setup.plans.changes = {}
+            assert (await call("/finish", wish))[0] == 200
+            assert setup.plans.asked[-1]["model"] == rest[0]
+            await until(lambda: setup.done or setup.failed)
+            assert setup.done, setup.failed
+    asyncio.run(run())
+
+
+def test_a_time_zone_gives_a_first_guess_of_the_country(tmp_path, monkeypatch):
+    assert [page.country(zone) for zone in ("Europe/Madrid", "Asia/Kolkata", "America/Sao_Paulo", "Asia/Yekaterinburg")] == ["ES", "IN", "BR", "RU"]
+    assert page.country("Nowhere/Land") is page.country(None) is None
+    monkeypatch.setattr(page.zoneinfo, "TZPATH", (str(tmp_path),))
+    monkeypatch.setattr(page.importlib.util, "find_spec", lambda name: None)
+    assert page.country("Europe/Madrid") is None  # nothing to look in: the owner chooses without a guess
+
+
+def test_every_way_to_pay_leads_to_steps_that_are_written():
+    page_js, said = (Path(page.__file__).parent / "page.js").read_text(), words.page("en")
+    guides = set(re.findall(r"^  (\w+): \{ name:", page_js, re.M))
+    ways = dict(re.findall(r"(\w+): \"(\w*)!?\"", re.search(r"const WAYS = \{(.*?)\};", page_js, re.S)[1]))
+    assert guides and set(filter(None, ways.values())) <= guides
+    for guide in guides:
+        steps = said[f"page_help_{guide}_steps"]
+        assert all(said.get(f"page_help_{guide}_{part}") for part in ("why", "price", "end"))
+        assert "{pay}" not in steps or said[f"page_help_{guide}_by"], guide
+    places = re.findall(r"\b[A-Z]{2}\b", re.search(r"const CHATGPT = (.*?)// Only these", page_js, re.S)[1])
+    assert len(places) == len(set(places))
+
+
+def test_who_chose_a_service_we_no_longer_offer_keeps_it():
+    """Released versions offered them. The list for new people is shorter, the working homes stay."""
+    page_js = (Path(page.__file__).parent / "page.js").read_text()
+    retired = json.loads(re.search(r"const RETIRED = (\[.*?\]);", page_js)[1])
+    guides = re.search(r"const GUIDES = \{(.*?)\n\};", page_js, re.S)[1]
+    for name in retired:
+        assert name in homes.ACCESS and name in plans.PLANS and f"  {name}: {{" not in guides
+
+
+@pytest.fixture
+def talking_home(new_home):
+    """A home whose plan is for conversations only."""
+    homes.write(choice(access="qwen", model="auto"), homes.Place(new_home, 8790))
+    homes.finished(new_home)
+    return new_home
+
+
+def _plan(monkeypatch, name):
+    from aegia_plugin.core import pilot, timetable
+    for module in (pilot, timetable):
+        monkeypatch.setattr(module, "config", lambda: {"plan": name})
+
+
+@pytest.mark.parametrize("plan", [name for name, plan in plans.PLANS.items() if plan.talk_only])
+def test_a_plan_for_conversations_makes_no_task_for_the_model(plan, monkeypatch, new_home):
+    from aegia_plugin.core import timetable
+    from cron import jobs
+
+    _plan(monkeypatch, plan)
+    made = lambda **args: timetable.before_tool(tool_name=timetable.TOOL, args=args)
+    for prompt in ("каждое утро присылай сводку", "resumen cada mañana", "每天早上发送摘要"):
+        assert made(action="create", schedule="0 9 * * *", prompt=prompt)["action"] == "block"
+    assert made(action="create", schedule="0 9 * * *", prompt="x", script="look.py")["action"] == "block"
+    assert made(action="create", schedule="0 9 * * *", script="say.py", no_agent=True) is None
+    assert made(action="list") is None and made(action="remove", job_id="x") is None
+    with jobs.use_cron_store(new_home):
+        job = jobs.create_job("x", "0 9 * * *", name="mine")
+        pinned = jobs.create_job("x", "0 9 * * *", name="pinned", provider=homes.ACCESS[plan][0], model="m")
+    for row in (job, pinned):
+        assert made(action="resume", job_id=row["id"])["action"] == made(action="run", job_id=row["id"])["action"] == "block"
+        assert made(action="update", job_id=row["id"], schedule="0 8 * * *")["action"] == "block"
+        assert made(action="pause", job_id=row["id"]) is None
+    _plan(monkeypatch, "opencode")
+    assert made(action="create", schedule="0 9 * * *", prompt="x") is None
+
+
+def test_hermes_itself_asks_nobody_for_a_task_on_such_a_plan(talking_home, monkeypatch):
+    """A task made past Aegia, with a command or a file, must not reach the plan either. A ready text is still brought."""
+    from cron import jobs, scheduler
+
+    for line in (talking_home / ".env").read_text().splitlines():
+        monkeypatch.setenv(*line.split("=", 1))
+    (talking_home / "scripts").mkdir(exist_ok=True)
+    (talking_home / "scripts/say.py").write_text("print('Пора пить чай')")
+    import run_agent
+    monkeypatch.setattr(run_agent, "AIAgent", lambda *_, **__: pytest.fail("the plan was asked"))
+    with jobs.use_cron_store(talking_home):
+        task = jobs.create_job("digest", "0 9 * * *", name="digest", deliver="local")
+        tea = jobs.create_job("", "0 9 * * *", name="tea", deliver="local", script="say.py", no_agent=True)
+        assert scheduler.run_job(task)[0] is False
+        done = scheduler.run_job(tea)
+    assert done[0] is True and "Пора пить чай" in done[2]
+
+
+def test_tasks_rest_while_the_plan_forbids_them_and_go_on_after_it(new_home):
+    from aegia_plugin.core import timetable
+    from cron import jobs
+
+    place = homes.Place(new_home, 8790)
+    homes.write(choice(access="opencode", model="kimi-k3"), place)
+    homes.finished(new_home)
+    with jobs.use_cron_store(new_home):
+        mine, paused = (jobs.create_job("x", "0 9 * * *", name=name)["id"] for name in ("mine", "paused"))
+        tea = jobs.create_job("", "0 9 * * *", name="tea", script="say.py", no_agent=True)["id"]
+        jobs.pause_job(paused, "the owner said so")
+
+    def awake():
+        with jobs.use_cron_store(new_home):
+            return {job["id"] for job in jobs.list_jobs()}
+
+    homes.change_model(choice(access="qwen", model="auto"), place)
+    config = yaml.safe_load((new_home / "config.yaml").read_text())
+    assert config["cron"]["model_provider"] == timetable.NOBODY and config["curator"] == {"enabled": False}
+    assert awake() == {tea}
+    homes.change_model(choice(access="qwen", model="qwen4-max"), place)  # twice the same is once
+    assert awake() == {tea}
+    homes.change_model(choice(access="deepseek", model="deepseek-flash"), place)
+    config = yaml.safe_load((new_home / "config.yaml").read_text())
+    assert "model_provider" not in config["cron"] and "curator" not in config
+    assert awake() == {tea, mine}
 
 
 def test_a_free_trial_closes_every_paid_request(new_home, tmp_path, monkeypatch):

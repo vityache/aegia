@@ -17,7 +17,7 @@ import json
 import logging
 import threading
 
-from . import approvals, connections, owner_button, remembered
+from . import approvals, connections, owner_button, plain_step, remembered
 from .words import tr
 
 logger = logging.getLogger("aegia")
@@ -187,11 +187,15 @@ class Decisions:
         return self.tools.say(name, **values)["reply"]
 
     def stop(self, access, key, tool_name, args, reasons, principles, rule=None, folder=""):
+        from agent.redact import redact_sensitive_text
+
         from .tool_gate import in_words
 
         step = step_text(tool_name, args)
         if step is None:
             return TOO_LONG
+        if tool_name == "terminal" and (plain := plain_step.deletion(args.get("command"), folder)):
+            step = redact_sensitive_text(plain, force=True) + "\n\n" + tr("Точная команда:") + "\n" + step
         with access.asking:
             # One "no" covers the whole request: a reworded command gets no second card.
             if access.completed.get("stop"):

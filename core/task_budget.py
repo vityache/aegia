@@ -231,7 +231,7 @@ class Ledger:
             if calendar_required and not calendar_budget.enabled(config):
                 raise BudgetDenied("calendar_policy_required")
             now = datetime.now(timezone.utc)
-            calendar_budget.admit(db, config, now, upper)
+            calendar_budget.admit(db, config, now, upper, role)
             if upper > balance.remaining:
                 raise BudgetDenied("task_limit")
             db.execute("INSERT INTO attempts (id,root,member,role,reserved,actual,status,admitted_at) "

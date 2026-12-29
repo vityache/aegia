@@ -154,7 +154,7 @@ def test_optional_stream_observer_is_registered_only_when_hermes_advertises_it(p
     monkeypatch.setattr(plugins, "VALID_HOOKS", plugins.VALID_HOOKS - {"post_auxiliary_stream_end"})
     methods = {"register_hook", "register_command", "register_approval_transport", "register_cli_command", "register_middleware",
                "register_auxiliary_task", "register_system_prompt_section", "register_locale", "register_locale_dir", "post_message",
-               "register_tool", "register_skill", "register_platform", "process_role", "on_unload"}
+               "register_tool", "register_skill", "register_platform", "process_role", "on_unload", "register_delegation_provider"}
     ctx = RecordingContext(methods)
     plugin.register(ctx)
     assert "post_auxiliary_stream_end" not in {args[0] for method, args, _ in ctx.calls if method == "register_hook"}

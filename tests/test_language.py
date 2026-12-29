@@ -110,6 +110,21 @@ def test_a_card_with_doubtful_buttons_is_english_as_a_whole(case):
     assert not kept.keys() & set(STOP) and "aegia.pilot.picture_yes" in kept
 
 
+def test_a_refused_card_is_tried_once_more():
+    english = language._catalog("en")
+    model = Model(swap={english[STOP[0]]})
+    judged = model.judge
+
+    def judge(task):
+        answer = judged(task)
+        model.swap = ()  # the second look is clear
+        return answer
+
+    model.judge = judge
+    assert language.make("pl", model) == (len(language.originals()), 0)
+    assert language.saved("pl").keys() >= set(STOP) and model.asked[-1] <= len(language.CONSENTS)
+
+
 def test_cards_that_share_a_button_fall_together():
     model = Model(swap={language._catalog("en")["aegia.pilot.role_clear_question"]})
     language.make("pl", model)

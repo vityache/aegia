@@ -4,6 +4,7 @@ page_count: {ru: "Шаг {now} из {all}", en: "Step {now} of {all}", es: "Paso
 page_next: {ru: "Дальше", en: "Next", es: "Siguiente"}
 page_back: {ru: "Назад", en: "Back", es: "Atrás"}
 page_change: {ru: "Изменить", en: "Change", es: "Cambiar"}
+page_unsure: {ru: "Если не уверены, выберите это", en: "Not sure? Choose this", es: "Si tiene dudas, elija esto"}
 page_choose: {ru: "Выбрать", en: "Choose", es: "Elegir"}
 page_chosen: {ru: "Выбрано", en: "Chosen", es: "Elegido"}
 page_where: {ru: "Где вы будете разговаривать с Эгидой?", en: "Where will you talk to Aegia?", es: "¿Dónde hablará con Aegia?"}
@@ -63,49 +64,16 @@ page_bot_own_how:
   es: "Abra BotFather en Telegram, envíele /newbot, elija un nombre y pegue aquí la clave que le responda."
 page_brain: {ru: "Чем Эгида будет думать?", en: "What will Aegia think with?", es: "¿Con qué pensará Aegia?"}
 page_brain_how:
-  ru: "Понимать и отвечать ей помогает большая языковая модель, такая же, как в ChatGPT. Модель работает через интернет, и обычно она платная. Всё, что вы пишете Эгиде и даёте прочитать, уходит в сервис, который вы выберете: помните об этом, если в документах чужие тайны."
-  en: "A large language model, like the one in ChatGPT, helps her understand and answer. The model runs over the internet and usually costs money. Everything you write to Aegia or give her to read goes to the service you pick: keep that in mind if your documents hold other people’s secrets."
-  es: "Un gran modelo de lenguaje, como el de ChatGPT, le ayuda a entender y responder. Funciona por internet y normalmente cuesta dinero. Todo lo que escriba a Aegia o le dé a leer va al servicio que elija: téngalo en cuenta si sus documentos guardan secretos ajenos."
+  ru: "Понимать и отвечать ей помогает модель, такая же, как в ChatGPT. Она работает через интернет, и обычно за неё платят. Всё, что вы пишете Эгиде и даёте прочитать, уходит в сервис, который вы выберете: помните об этом, если в документах чужие тайны."
+  en: "A model like the one in ChatGPT helps her understand and answer. It works over the internet and usually costs money. Everything you write to Aegia or give her to read goes to the service you pick: keep that in mind if your documents hold other people’s secrets."
+  es: "Un modelo como el de ChatGPT le ayuda a entender y responder. Funciona por internet y normalmente cuesta dinero. Todo lo que escriba a Aegia o le dé a leer va al servicio que elija: téngalo en cuenta si sus documentos guardan secretos ajenos."
 page_plan: {ru: "Подписка ChatGPT", en: "ChatGPT plan", es: "Suscripción a ChatGPT"}
-page_plan_for:
-  ru: "Если вы уже платите за ChatGPT Plus или Pro"
-  en: "If you already pay for ChatGPT Plus or Pro"
-  es: "Si ya paga ChatGPT Plus o Pro"
-page_plan_plus1:
-  ru: "Доплачивать не нужно: Эгида работает по вашей подписке"
-  en: "Nothing extra to pay: Aegia uses your plan"
-  es: "Sin pagos extra: Aegia usa su suscripción"
-page_plan_plus2:
-  ru: "Обычный вход в ChatGPT, без ключей"
-  en: "The usual ChatGPT sign-in, no keys"
-  es: "El acceso habitual a ChatGPT, sin claves"
-page_plan_minus:
-  ru: "У подписки есть предел запросов. Рисовать картинки Эгида не сможет"
-  en: "The plan has a usage limit. Aegia will not be able to draw pictures"
-  es: "La suscripción tiene un límite de uso. Aegia no podrá dibujar imágenes"
-page_plan_go: {ru: "Продолжить с ChatGPT", en: "Continue with ChatGPT", es: "Continuar con ChatGPT"}
 page_plan_ready:
   ru: "Эгида работает по вашей подписке ChatGPT, вход: {email}. Первой стоит модель, которую предлагает OpenAI, её можно оставить."
   en: "You’re using your ChatGPT plan, signed in as {email}. OpenAI’s own first choice is on top, and you can leave it."
   es: "Está usando su suscripción a ChatGPT, con la cuenta {email}. Primero aparece el modelo que propone OpenAI; puede dejarlo."
 page_plan_usage: {ru: "Посмотреть расход", en: "Manage usage", es: "Ver el consumo"}
 page_pay: {ru: "Оплата по мере работы", en: "Pay as you go", es: "Pago por uso"}
-page_pay_for:
-  ru: "Если подписки нет или нужна другая модель"
-  en: "If you have no plan or want another model"
-  es: "Si no tiene suscripción o quiere otro modelo"
-page_pay_plus1:
-  ru: "Модели разных компаний: от копеечных до самых сильных"
-  en: "Models from many companies, from very cheap to the strongest"
-  es: "Modelos de muchas empresas, desde muy baratos hasta los más potentes"
-page_pay_plus2:
-  ru: "Вы сами задаёте предел на день, больше Эгида не потратит"
-  en: "You set a daily limit, and Aegia never spends more"
-  es: "Usted fija un límite diario y Aegia no gasta más"
-page_pay_minus:
-  ru: "Нужно завести счёт в OpenRouter и пополнить его"
-  en: "You need an OpenRouter account with some credit"
-  es: "Necesita una cuenta de OpenRouter con saldo"
 page_pay_ready:
   ru: "Это одна и та же Эгида, разница в том, насколько сложные поручения ей по силам и сколько они стоят. Поменять модель можно в любой момент."
   en: "Aegia stays the same; what changes is how hard a task she can handle and what it costs. You can switch the model at any time."
@@ -116,26 +84,26 @@ page_free_for:
   en: "If you want to see what it is like first"
   es: "Si primero quiere ver de qué se trata"
 page_free_plus1:
-  ru: "Без карты и оплаты, нужен только вход в OpenRouter"
-  en: "No card and no payment, only an OpenRouter sign-in"
-  es: "Sin tarjeta ni pagos, solo una cuenta de OpenRouter"
+  ru: "Без карты и оплаты. Нужно один раз завести аккаунт на сайте OpenRouter"
+  en: "No card and no payment. You create an account at OpenRouter once"
+  es: "Sin tarjeta ni pagos. Hay que crear una cuenta en OpenRouter, una sola vez"
+page_free_english:
+  ru: "Сайт на английском: Sign up — создать аккаунт, Sign in — войти. Потом вы вернётесь сюда"
+  en: "Sign up creates an account, Sign in is for those who have one. Then you come back here"
+  es: "El sitio está en inglés: Sign up es crear una cuenta, Sign in es entrar. Después volverá aquí"
 page_free_minus:
   ru: "Число запросов в день ограничено, в часы пик модель может не ответить"
   en: "The number of requests a day is limited, and at busy hours the model may not answer"
   es: "El número de peticiones al día es limitado y en horas punta el modelo puede no responder"
 page_free_ready:
-  ru: "Денег Эгида не потратит: платные запросы закрыты. Когда захочется большего, пополните счёт OpenRouter, задайте предел командой /spend и выберите другую модель командой /model."
-  en: "Aegia will spend nothing: paid requests are closed. When you want more, add credit at OpenRouter, set a limit with /spend and pick another model with /model."
-  es: "Aegia no gastará nada: las peticiones de pago están cerradas. Cuando quiera más, añada saldo en OpenRouter, fije un límite con /spend y elija otro modelo con /model."
+  ru: "Денег Эгида не потратит: платные запросы закрыты. Когда захочется большего, выберите другую модель в настройках Эгиды."
+  en: "Aegia will spend nothing: paid requests are closed. When you want more, pick another model in Aegia’s settings."
+  es: "Aegia no gastará nada: las peticiones de pago están cerradas. Cuando quiera más, elija otro modelo en los ajustes de Aegia."
 page_free_none:
   ru: "Подходящей бесплатной модели сейчас нет. Вернитесь и выберите другой способ."
   en: "There is no suitable free model right now. Go back and pick another way."
   es: "Ahora no hay un modelo gratuito adecuado. Vuelva atrás y elija otra opción."
 page_router_go: {ru: "Войти в OpenRouter", en: "Sign in to OpenRouter", es: "Entrar en OpenRouter"}
-page_router_what:
-  ru: "Что такое OpenRouter и как войти со своим ключом"
-  en: "What OpenRouter is, and signing in with your own key"
-  es: "Qué es OpenRouter y cómo entrar con su propia clave"
 page_router_about:
   ru: "Это сервис, через который одним счётом оплачивают модели разных компаний. Эгида получит от него отдельный ключ, вы можете отозвать его там в любой момент. Если ключ у вас уже есть, вставьте его сюда."
   en: "It is a service that lets one account pay for models from many companies. Aegia gets her own key from it, and you can revoke that key there at any time. If you already have a key, paste it here."
@@ -385,7 +353,6 @@ terminal_chat:
   en: "Chat: Aegia in your list of programs."
   es: "Chat: Aegia en su lista de programas."
 # Other plans and the helper that explains how to get one.
-page_more_plans: {ru: "Другие подписки", en: "Other plans", es: "Otras suscripciones"}
 page_grok_for: {ru: "Если вы платите за Grok или X Premium+", en: "If you pay for Grok or X Premium+", es: "Si paga Grok o X Premium+"}
 page_nous_for:
   ru: "Модели разных компаний по одной подписке"
@@ -398,15 +365,7 @@ page_device_wait:
 page_device_again: {ru: "Открыть страницу ещё раз", en: "Open the page again", es: "Abrir la página otra vez"}
 page_grok: {ru: "Подписка Grok", en: "Grok plan", es: "Suscripción a Grok"}
 page_nous: {ru: "Счёт Nous Portal", en: "Nous Portal account", es: "Cuenta de Nous Portal"}
-page_help_open:
-  ru: "Нет подписки? Поможем выбрать и оформить"
-  en: "No plan yet? We’ll help you pick and get one"
-  es: "¿No tiene suscripción? Le ayudamos a elegir y contratarla"
 page_help: {ru: "Как оформить доступ", en: "How to get access", es: "Cómo conseguir acceso"}
-page_help_how:
-  ru: "Ответьте на вопрос, и здесь появятся шаги. Платите вы только самому сервису, на его сайте. Данные карты Эгида не видит и не спрашивает."
-  en: "Answer a question and the steps will appear here. You pay only the service itself, on its own site. Aegia never sees or asks for your card."
-  es: "Responda a una pregunta y aquí aparecerán los pasos. Usted paga solo al propio servicio, en su sitio. Aegia no ve ni pide los datos de su tarjeta."
 page_help_pay: {ru: "Сколько вы готовы платить?", en: "How much are you ready to pay?", es: "¿Cuánto está dispuesto a pagar?"}
 page_help_pay_nothing: {ru: "Пока нисколько", en: "Nothing for now", es: "De momento, nada"}
 page_help_pay_used: {ru: "Только за то, что потрачу", en: "Only for what I use", es: "Solo por lo que use"}
@@ -451,10 +410,6 @@ page_help_router_price:
   ru: "Простое поручение стоит от долей цента, сложное с сильной моделью дороже. Цены всех моделей будут на следующем шаге"
   en: "A simple task costs from a fraction of a cent, a hard one with a strong model costs more. The next step shows the price of every model"
   es: "Un encargo sencillo cuesta desde una fracción de céntimo; uno difícil con un modelo potente, más. El paso siguiente muestra el precio de cada modelo"
-page_help_router_steps:
-  ru: "Откройте сайт OpenRouter и создайте аккаунт.\nПополните счёт. Для начала хватит самой маленькой суммы.\nВернитесь сюда и нажмите «Готово, войти»."
-  en: "Open the OpenRouter site and create an account.\nAdd credit. The smallest sum is enough to start.\nCome back here and press “Done, sign in”."
-  es: "Abra el sitio de OpenRouter y cree una cuenta.\nRecargue saldo. Para empezar basta la cantidad mínima.\nVuelva aquí y pulse «Listo, entrar»."
 page_help_router_end:
   ru: "Подписки нет. Перестанете пользоваться — перестанут уходить и деньги. Проверьте только, что в OpenRouter выключено автопополнение."
   en: "There is no plan. Stop using it and the money stops going. Just check that auto top-up is off at OpenRouter."
@@ -464,10 +419,6 @@ page_help_chatgpt_why:
   en: "One plan covers both ChatGPT itself and Aegia, with no counting of requests. Aegia cannot draw pictures through it."
   es: "Una suscripción sirve para ChatGPT y para Aegia, sin contar peticiones. Con ella, Aegia no puede dibujar imágenes."
 page_help_chatgpt_price: {ru: "Plus — около 23 € в месяц в Европе", en: "Plus: about €23 a month in Europe", es: "Plus: unos 23 € al mes en Europa"}
-page_help_chatgpt_steps:
-  ru: "Проверьте по ссылке ниже, работает ли ChatGPT в вашей стране.\nОткройте сайт ChatGPT, создайте аккаунт или войдите.\nВыберите тариф Plus и оплатите картой.\nВернитесь сюда и нажмите «Готово, войти»."
-  en: "Check with the link below that ChatGPT works in your country.\nOpen the ChatGPT site and create an account or sign in.\nChoose the Plus plan and pay by card.\nCome back here and press “Done, sign in”."
-  es: "Compruebe en el enlace de abajo si ChatGPT funciona en su país.\nAbra el sitio de ChatGPT y cree una cuenta o entre.\nElija el plan Plus y pague con tarjeta.\nVuelva aquí y pulse «Listo, entrar»."
 page_help_chatgpt_end:
   ru: "Подписка продлевается сама. Отменяют её там, где оформляли."
   en: "The plan renews by itself. Cancel it where you bought it."
@@ -481,14 +432,6 @@ page_help_grok_price:
   ru: "Premium — около 31 € в месяц в Европе. Новым предлагали 14 дней бесплатно"
   en: "Premium: about €31 a month in Europe. Newcomers were offered 14 free days"
   es: "Premium: unos 31 € al mes en Europa. A los nuevos se les ofrecían 14 días gratis"
-page_help_grok_steps:
-  ru: "Откройте сайт Grok и войдите или создайте аккаунт.\nВыберите тариф Premium. Если предлагают пробный период, начните с него.\nВернитесь сюда и нажмите «Готово, войти».\nЕсли Эгида скажет, что тариф не подошёл, отмените его до конца пробного периода."
-  en: "Open the Grok site and sign in or create an account.\nChoose the Premium plan. If a trial is offered, start with it.\nCome back here and press “Done, sign in”.\nIf Aegia says the plan is not accepted, cancel it before the trial ends."
-  es: "Abra el sitio de Grok y entre o cree una cuenta.\nElija el plan Premium. Si le ofrecen un periodo de prueba, empiece por él.\nVuelva aquí y pulse «Listo, entrar».\nSi Aegia dice que el plan no sirve, cancélelo antes de que acabe la prueba."
-page_help_grok_end:
-  ru: "Подписка продлевается сама. Отменить нужно не позже чем за сутки до продления, там же, где оформляли."
-  en: "The plan renews by itself. Cancel at least a day before it renews, where you bought it."
-  es: "La suscripción se renueva sola. Cancélela al menos un día antes de la renovación, donde la contrató."
 page_help_nous_why:
   ru: "Сервис создателей Гермеса, на котором построена Эгида. Подписка даёт деньги на модели разных компаний, а предел на день задаёте вы."
   en: "The service of the makers of Hermes, which Aegia is built on. The plan gives you credit for models from many companies, and you set the daily limit."
@@ -497,11 +440,6 @@ page_help_nous_price:
   ru: "Plus — 20 $ в месяц. Можно и без подписки, просто пополнить счёт от 10 $"
   en: "Plus: $20 a month. You can also skip the plan and just add credit from $10"
   es: "Plus: 20 $ al mes. También puede prescindir del plan y recargar saldo desde 10 $"
-page_help_nous_steps:
-  ru: "Откройте сайт Nous Portal и создайте аккаунт.\nВыберите тариф Plus или пополните счёт.\nВернитесь сюда и нажмите «Готово, войти».\nРаз в месяц сервис попросит войти заново, Эгида пришлёт ссылку."
-  en: "Open the Nous Portal site and create an account.\nChoose the Plus plan or add credit.\nCome back here and press “Done, sign in”.\nOnce a month the service asks you to sign in again; Aegia will send a link."
-  es: "Abra el sitio de Nous Portal y cree una cuenta.\nElija el plan Plus o recargue saldo.\nVuelva aquí y pulse «Listo, entrar».\nUna vez al mes el servicio pide entrar de nuevo; Aegia le enviará un enlace."
-page_help_nous_end: {ru: "Подписку можно отменить на сайте в любой момент.", en: "You can cancel the plan on the site at any time.", es: "Puede cancelar el plan en el sitio cuando quiera."}
 page_help_nous_link: {ru: "Управление подпиской", en: "Manage the plan", es: "Gestionar el plan"}
 trouble_device_failed: {ru: "Войти в {service} не получилось. Попробуйте ещё раз.", en: "The {service} sign-in did not work. Try again.", es: "No se pudo entrar en {service}. Inténtelo de nuevo."}
 trouble_device_declined: {ru: "Вход в {service} отменён. Можно попробовать ещё раз.", en: "The {service} sign-in was cancelled. You can try again.", es: "Se canceló el acceso a {service}. Puede intentarlo de nuevo."}
@@ -558,36 +496,6 @@ page_help_mistral_end:
   en: "Cancel the plan on its management page. Paying beyond the plan is off until you turn it on yourself."
   es: "El plan se cancela en su página de gestión. El pago por encima del plan está desactivado hasta que usted lo active."
 page_help_mistral_link: {ru: "Управление подпиской", en: "Manage the plan", es: "Gestionar el plan"}
-page_help_zai_why:
-  ru: "Китайский сервис с моделями GLM. Гермес, на котором построена Эгида, есть в его списке программ, но при наплыве ответы могут замедляться."
-  en: "A Chinese service with GLM models. Hermes, which Aegia is built on, is on its list of programs, but answers may slow down at busy times."
-  es: "Un servicio chino con los modelos GLM. Hermes, sobre el que está hecha Aegia, figura en su lista de programas, pero en horas punta las respuestas pueden tardar más."
-page_help_zai_price:
-  ru: "Lite — 18 $ в месяц без налогов, при оплате за год дешевле"
-  en: "Lite: $18 a month before tax, less if paid yearly"
-  es: "Lite: 18 $ al mes sin impuestos, menos si se paga por año"
-page_help_zai_steps:
-  ru: "Откройте сайт Z.ai и создайте аккаунт.\nВыберите тариф Lite и оплатите. Начните с одного месяца: деньги за подписку не возвращают.\nВернитесь сюда и нажмите «Готово, войти». Эгида подскажет, как один раз скопировать ключ."
-  en: "Open the Z.ai site and create an account.\nChoose the Lite plan and pay. Start with one month: plans are not refunded.\nCome back here and press “Done, sign in”. Aegia will show how to copy a key, once."
-  es: "Abra el sitio de Z.ai y cree una cuenta.\nElija el plan Lite y pague. Empiece por un mes: no hay reembolsos.\nVuelva aquí y pulse «Listo, entrar». Aegia le indicará cómo copiar una clave, una sola vez."
-page_help_zai_end:
-  ru: "Подписка продлевается сама. Отмените её на сайте не позже чем за три дня до продления."
-  en: "The plan renews by itself. Cancel it on the site at least three days before it renews."
-  es: "La suscripción se renueva sola. Cancélela en el sitio al menos tres días antes de la renovación."
-page_help_minimax_why:
-  ru: "Китайский сервис со своими моделями. Вход кнопкой, ключ не нужен. Гермес, на котором построена Эгида, он поддерживает."
-  en: "A Chinese service with its own models. You sign in with a button, no key needed. It supports Hermes, which Aegia is built on."
-  es: "Un servicio chino con modelos propios. Se entra con un botón, sin clave. Admite Hermes, sobre el que está hecha Aegia."
-page_help_minimax_price: {ru: "Go — 22 $ в месяц", en: "Go: $22 a month", es: "Go: 22 $ al mes"}
-page_help_minimax_steps:
-  ru: "Откройте сайт MiniMax и создайте аккаунт.\nВыберите тариф Go и оплатите.\nВернитесь сюда и нажмите «Готово, войти»."
-  en: "Open the MiniMax site and create an account.\nChoose the Go plan and pay.\nCome back here and press “Done, sign in”."
-  es: "Abra el sitio de MiniMax y cree una cuenta.\nElija el plan Go y pague.\nVuelva aquí y pulse «Listo, entrar»."
-page_help_minimax_end:
-  ru: "Подписка продлевается сама. Выключите продление на странице управления. Если вы докупали Credits, после предела подписки тратятся они."
-  en: "The plan renews by itself. Turn renewal off on its management page. If you bought Credits, they are spent once the plan’s limit is reached."
-  es: "La suscripción se renueva sola. Desactive la renovación en su página de gestión. Si compró Credits, se gastan al llegar al límite del plan."
-page_help_minimax_link: {ru: "Управление подпиской", en: "Manage the plan", es: "Gestionar el plan"}
 trouble_plan_key_shape:
   ru: "Это не похоже на ключ {service}. Скопируйте его целиком."
   en: "This does not look like a {service} key. Copy the whole key."
@@ -738,3 +646,426 @@ trouble_change_not_started:
   ru: "Эгида не запускается. Попробуйте ещё раз. Причина записана в папке logs внутри .aegia."
   en: "Aegia does not start. Try again. The reason is in the logs folder inside .aegia."
   es: "Aegia no arranca. Inténtelo otra vez. El motivo está en la carpeta logs dentro de .aegia."
+page_opencode_for: {ru: "Открытые модели разных компаний", en: "Open models from many companies", es: "Modelos abiertos de muchas empresas"}
+page_deepseek_for: {ru: "Без подписки: платите за потраченное", en: "No plan: you pay for what you use", es: "Sin suscripción: paga lo que use"}
+page_qwen_for: {ru: "Alibaba, Китай. Без заданий по расписанию", en: "Alibaba, China. No scheduled tasks", es: "Alibaba, China. Sin tareas programadas"}
+page_opencode: {ru: "Подписка OpenCode Go", en: "OpenCode Go plan", es: "Suscripción a OpenCode Go"}
+page_deepseek: {ru: "Счёт DeepSeek", en: "DeepSeek account", es: "Cuenta de DeepSeek"}
+page_qwen: {ru: "Подписка Qwen", en: "Qwen plan", es: "Suscripción a Qwen"}
+page_talk_only:
+  ru: "Задания по расписанию с подпиской {service} не работают. Её правила разрешают только разговор, а за работу без вас сервис может ограничить или закрыть доступ. Утреннюю сводку или проверку сайта по часам Эгида не поставит, простое напоминание поставит."
+  en: "Scheduled tasks do not work with the {service} plan. Its rules allow only conversation, and for work done without you the service may limit or close your access. Aegia will not set up a morning digest or an hourly site check; a simple reminder still works."
+  es: "Las tareas programadas no funcionan con la suscripción a {service}. Sus reglas solo permiten conversar, y si trabaja sin usted, el servicio puede limitar o cerrar su acceso. Aegia no programará un resumen matutino ni revisará un sitio cada hora; un recordatorio sencillo sí funciona."
+page_last_timetable: {ru: "Расписание", en: "Schedule", es: "Programación"}
+page_balance_ready:
+  ru: "Ключ {service} принят. Каждый ответ оплачивается с вашего счёта в {service}. Предела на день у Эгиды здесь нет, поэтому кладите на счёт столько, сколько готовы потратить."
+  en: "Your {service} key works. Every answer is paid from your {service} balance. Aegia has no daily limit here, so add only as much as you are ready to spend."
+  es: "La clave de {service} funciona. Cada respuesta se paga con su saldo en {service}. Aquí Aegia no tiene límite diario, así que añada solo lo que esté dispuesto a gastar."
+page_help_opencode_why:
+  ru: "Одна недорогая подписка на открытые модели разных компаний: Kimi, DeepSeek, GLM. Гермес, на котором построена Эгида, есть в списке программ сервиса."
+  en: "One inexpensive plan for open models from different companies: Kimi, DeepSeek, GLM. Hermes, which Aegia is built on, is on the service’s list of programs."
+  es: "Una suscripción económica a modelos abiertos de varias empresas: Kimi, DeepSeek, GLM. Hermes, sobre el que está hecha Aegia, figura en la lista de programas del servicio."
+page_help_opencode_price:
+  ru: "10 $ в месяц без налогов"
+  en: "$10 a month before tax"
+  es: "10 $ al mes sin impuestos"
+page_help_opencode_end:
+  ru: "Отменить подписку можно в любой день, она доработает до конца оплаченного месяца. Деньги вернут, если попросить в первые 14 дней и почти не пользоваться."
+  en: "You can cancel any day; the plan runs to the end of the paid month. You get a refund if you ask within 14 days and have hardly used it."
+  es: "Puede cancelar cualquier día; el plan sigue hasta el final del mes pagado. Hay reembolso si lo pide en los primeros 14 días y apenas lo ha usado."
+page_help_opencode_link: {ru: "Управление подпиской", en: "Manage the plan", es: "Gestionar el plan"}
+page_help_deepseek_why:
+  ru: "Одни из самых дешёвых умных моделей, прямо у их создателя в Китае. Подписки нет: вы пополняете счёт, и с него списывается потраченное."
+  en: "Some of the cheapest capable models, straight from their maker in China. There is no plan: you add credit, and use is taken from it."
+  es: "De los modelos capaces más baratos, directamente de su creador en China. No hay suscripción: usted añade saldo y de él se descuenta el uso."
+page_help_deepseek_price:
+  ru: "За миллион токенов (это несколько книг) у модели Flash: 0,15 $ за прочитанное и 0,60 $ за написанное. В часы пик вдвое дороже"
+  en: "For a million tokens (several books) on the Flash model: $0.15 read and $0.60 written. Twice that at peak hours"
+  es: "Por un millón de tokens (varios libros) con el modelo Flash: 0,15 $ lo leído y 0,60 $ lo escrito. El doble en horas punta"
+page_help_deepseek_link: {ru: "Остаток и расход", en: "Balance and use", es: "Saldo y uso"}
+page_help_qwen_why:
+  ru: "Модели Qwen от Alibaba, самая дешёвая подписка в этом списке. Запросы обрабатываются в Сингапуре."
+  en: "Qwen models by Alibaba, the cheapest plan on this list. Requests are handled in Singapore."
+  es: "Modelos Qwen de Alibaba, la suscripción más barata de esta lista. Las solicitudes se procesan en Singapur."
+page_help_qwen_price: {ru: "Lite — 6 $ в месяц", en: "Lite: $6 a month", es: "Lite: 6 $ al mes"}
+page_help_qwen_steps:
+  ru: "Откройте сайт Alibaba Cloud, создайте аккаунт и подтвердите личность.\nВыберите Token Plan Personal, тариф Lite, и оплатите.\nВернитесь сюда и нажмите «Готово, войти». Эгида подскажет, как один раз скопировать ключ."
+  en: "Open the Alibaba Cloud site, create an account and verify who you are.\nChoose Token Plan Personal, the Lite tier, and pay.\nCome back here and press “Done, sign in”. Aegia will show how to copy a key, once."
+  es: "Abra el sitio de Alibaba Cloud, cree una cuenta y verifique su identidad.\nElija Token Plan Personal, nivel Lite, y pague.\nVuelva aquí y pulse «Listo, entrar». Aegia le indicará cómo copiar una clave, una sola vez."
+page_help_qwen_end:
+  ru: "Отказаться посреди месяца и вернуть деньги нельзя. Чтобы подписка не продлилась, выключите автопродление на её странице."
+  en: "You cannot leave mid-month and get the money back. To stop the plan from renewing, turn off auto-renewal on its page."
+  es: "No se puede cancelar a mitad de mes ni recuperar el dinero. Para que no se renueve, desactive la renovación automática en su página."
+page_help_qwen_link: {ru: "Управление подпиской", en: "Manage the plan", es: "Gestionar el plan"}
+hello_balance:
+  ru: "Я работаю через ваш счёт {service}: каждый ответ оплачивается с него. Другую модель можно выбрать командой /model."
+  en: "I work through your {service} balance: every answer is paid from it. Pick another model with /model."
+  es: "Trabajo con su saldo de {service}: cada respuesta se paga con él. Puede elegir otro modelo con /model."
+hello_talk_only:
+  ru: "Подписка {service} разрешает только разговор. Поэтому задания по расписанию, для которых нужна модель, я не выполняю. Простые напоминания работают."
+  en: "The {service} plan allows only conversation, so I do not run scheduled tasks that need a model. Simple reminders work."
+  es: "La suscripción a {service} solo permite conversar, así que no ejecuto tareas programadas que necesiten un modelo. Los recordatorios sencillos funcionan."
+trouble_balance_empty:
+  ru: "{service} принял ключ, но модель не ответила: на счёте нет денег. Пополните его и попробуйте снова."
+  en: "{service} accepted the key, but the model did not answer: the balance is empty. Add credit and try again."
+  es: "{service} aceptó la clave, pero el modelo no respondió: no hay saldo. Añádalo e inténtelo de nuevo."
+page_plan_for:
+  ru: "Plus или Pro, обычный вход"
+  en: "Plus or Pro, the usual sign-in"
+  es: "Plus o Pro, con su acceso habitual"
+page_pay_for:
+  ru: "Оплата по мере работы, предел на день"
+  en: "Pay as you go, with a daily limit"
+  es: "Pago por uso, con límite diario"
+page_own:
+  ru: "У меня уже есть подписка"
+  en: "I already have a plan"
+  es: "Ya tengo una suscripción"
+page_own_for:
+  ru: "ChatGPT, Grok, Mistral или другой сервис"
+  en: "ChatGPT, Grok, Mistral or another service"
+  es: "ChatGPT, Grok, Mistral u otro servicio"
+page_own_plus1:
+  ru: "Доплачивать не нужно: Эгида работает по вашей подписке"
+  en: "Nothing extra to pay: Aegia uses your plan"
+  es: "Sin pagos extra: Aegia usa su suscripción"
+page_own_plus2:
+  ru: "В ChatGPT и Grok вы входите как обычно"
+  en: "You sign in to ChatGPT and Grok as usual"
+  es: "En ChatGPT y Grok entra como siempre"
+page_own_minus:
+  ru: "У подписки есть свой предел запросов"
+  en: "A plan has its own usage limit"
+  es: "La suscripción tiene su propio límite de uso"
+page_own_go:
+  ru: "Выбрать сервис"
+  en: "Pick the service"
+  es: "Elegir el servicio"
+page_own_which:
+  ru: "Где у вас подписка или счёт?"
+  en: "Where is your plan or account?"
+  es: "¿Dónde tiene su suscripción o cuenta?"
+page_own_pictures:
+  ru: "Рисовать картинки Эгида умеет только через OpenRouter."
+  en: "Aegia can draw pictures only through OpenRouter."
+  es: "Aegia solo puede dibujar imágenes a través de OpenRouter."
+page_find:
+  ru: "Помогите выбрать"
+  en: "Help me choose"
+  es: "Ayúdeme a elegir"
+page_find_for:
+  ru: "Если бесплатной модели мало, а подписки нет"
+  en: "If the free model is not enough and you have no plan"
+  es: "Si el modelo gratuito se queda corto y no tiene suscripción"
+page_find_plus1:
+  ru: "Два-три вопроса, и вы увидите шаги и цену"
+  en: "Two or three questions, then the steps and the price"
+  es: "Dos o tres preguntas y verá los pasos y el precio"
+page_find_plus2:
+  ru: "Есть способы заплатить без банковской карты"
+  en: "There are ways to pay without a bank card"
+  es: "Hay formas de pagar sin tarjeta bancaria"
+page_find_go:
+  ru: "Подобрать"
+  en: "Choose"
+  es: "Elegir"
+page_expert:
+  ru: "Для опытных: свой ключ API"
+  en: "For the experienced: your own API key"
+  es: "Para expertos: su propia clave API"
+page_expert_how:
+  ru: "Ключи Mistral, OpenCode Go, DeepSeek и Qwen вставляют после выбора сервиса: «У меня уже есть подписка». На следующем шаге можно взять любую модель сервиса, а не только предложенные."
+  en: "Keys for Mistral, OpenCode Go, DeepSeek and Qwen go in after you pick the service under “I already have a plan”. The next step lets you take any model of the service, not only the suggested ones."
+  es: "Las claves de Mistral, OpenCode Go, DeepSeek y Qwen se ponen tras elegir el servicio en «Ya tengo una suscripción». En el paso siguiente puede tomar cualquier modelo del servicio, no solo los propuestos."
+page_more:
+  ru: "Для опытных: остальные модели сервиса, {count}"
+  en: "For the experienced: the service’s other models, {count}"
+  es: "Para expertos: los demás modelos del servicio, {count}"
+page_more_how:
+  ru: "Мы их не проверяли. Перед запуском Эгида скажет выбранной модели одно слово и убедится, что та отвечает."
+  en: "We have not tried them. Before starting, Aegia says one word to the chosen model to make sure it answers."
+  es: "No los hemos probado. Antes de empezar, Aegia dirá una palabra al modelo elegido para comprobar que responde."
+page_help_way:
+  ru: "Чем вам удобно платить?"
+  en: "How would you like to pay?"
+  es: "¿Cómo prefiere pagar?"
+page_help_way_card:
+  ru: "Картой, которую принимают за границей"
+  en: "By a card that is accepted abroad"
+  es: "Con una tarjeta que se acepta en el extranjero"
+page_help_way_wallet:
+  ru: "Alipay или WeChat Pay"
+  en: "Alipay or WeChat Pay"
+  es: "Alipay o WeChat Pay"
+page_help_way_paypal:
+  ru: "PayPal"
+  en: "PayPal"
+  es: "PayPal"
+page_help_way_crypto:
+  ru: "Криптовалютой USDC"
+  en: "With the USDC cryptocurrency"
+  es: "Con la criptomoneda USDC"
+page_help_way_none:
+  ru: "Ничего из этого, карту за границей не принимают"
+  en: "None of these, my card is refused abroad"
+  es: "Nada de esto, mi tarjeta no se acepta en el extranjero"
+page_help_instead:
+  ru: "Точно под ваши ответы ничего нет. Ближе всего это:"
+  en: "Nothing fits your answers exactly. This is the nearest:"
+  es: "Nada encaja exactamente con sus respuestas. Lo más cercano es esto:"
+page_nocard:
+  ru: "Если карту не принимают"
+  en: "If your card is refused"
+  es: "Si no aceptan su tarjeta"
+page_help_nocard_why:
+  ru: "Начните с бесплатной модели, карта для неё не нужна. А когда её станет мало, счёт DeepSeek можно пополнить через китайский кошелёк Alipay или WeChat Pay."
+  en: "Start with the free model: it needs no card. When it is not enough, a DeepSeek account can be topped up with the Chinese wallets Alipay or WeChat Pay."
+  es: "Empiece con el modelo gratuito: no necesita tarjeta. Cuando se quede corto, la cuenta de DeepSeek se puede recargar con los monederos chinos Alipay o WeChat Pay."
+page_help_nocard_price:
+  ru: "Начать — бесплатно. Потом платите за потраченное: простое поручение стоит долю цента"
+  en: "Free to start. Later you pay for what you use: a simple task costs a fraction of a cent"
+  es: "Empezar es gratis. Después paga lo que use: un encargo sencillo cuesta una fracción de céntimo"
+page_help_nocard_steps:
+  ru: "Нажмите «Готово, войти» и войдите в OpenRouter. Эгида заработает сразу.\nКогда захочется большего, установите приложение Alipay. Иностранцам для него обычно нужен загранпаспорт.\nУзнайте в своём банке, переводит ли он деньги в Alipay, и пополните кошелёк.\nПополните через него счёт на сайте DeepSeek, сначала на самую маленькую сумму.\nОткройте настройки Эгиды и выберите там DeepSeek."
+  en: "Press “Done, sign in” and sign in to OpenRouter. Aegia starts working at once.\nWhen you want more, install the Alipay app. Foreigners usually need a passport for it.\nAsk your bank whether it sends money to Alipay, and top up the wallet.\nUse it to add credit on the DeepSeek site, the smallest sum first.\nOpen Aegia’s settings and pick DeepSeek there."
+  es: "Pulse «Listo, entrar» y entre en OpenRouter. Aegia empezará a funcionar enseguida.\nCuando quiera más, instale la aplicación Alipay. A los extranjeros suele pedirles el pasaporte.\nPregunte a su banco si envía dinero a Alipay y recargue el monedero.\nCon él, añada saldo en el sitio de DeepSeek, primero la cantidad mínima.\nAbra los ajustes de Aegia y elija allí DeepSeek."
+page_help_nocard_end:
+  ru: "Остаток на счёте DeepSeek не сгорает, неиспользованное возвращают. Примет ли сайт именно ваш кошелёк, видно при оплате. Не отдавайте посредникам пароль и ключ: по ним тратят ваши деньги."
+  en: "DeepSeek credit does not expire, and what is unused can be refunded. Whether the site takes your wallet is seen when you pay. Do not give a password or a key to go-betweens: they can spend your money with it."
+  es: "El saldo de DeepSeek no caduca y lo no usado se devuelve. Si el sitio acepta su monedero se ve al pagar. No dé la contraseña ni la clave a intermediarios: con ellas pueden gastar su dinero."
+page_help_nocard_link:
+  ru: "Страница пополнения DeepSeek"
+  en: "DeepSeek top-up page"
+  es: "Página de recarga de DeepSeek"
+page_help_deepseek_end:
+  ru: "Отменять нечего: потрачено будет только то, что лежит на счёте. Остаток не сгорает, неиспользованное можно вернуть."
+  en: "There is nothing to cancel: only the credit you added can be spent. It does not expire, and what is unused can be refunded."
+  es: "No hay nada que cancelar: solo se gasta el saldo que usted añadió. No caduca y lo no usado se puede devolver."
+trouble_model_silent:
+  ru: "Модель {model} не ответила. Выберите другую."
+  en: "The model {model} did not answer. Pick another one."
+  es: "El modelo {model} no respondió. Elija otro."
+page_help_router_steps:
+  ru: "Откройте сайт OpenRouter и создайте аккаунт.\n{pay}\nВернитесь сюда и нажмите «Готово, войти»."
+  en: "Open the OpenRouter site and create an account.\n{pay}\nCome back here and press “Done, sign in”."
+  es: "Abra el sitio de OpenRouter y cree una cuenta.\n{pay}\nVuelva aquí y pulse «Listo, entrar»."
+page_help_opencode_steps:
+  ru: "Откройте сайт OpenCode и создайте аккаунт.\n{pay}\nВернитесь сюда и нажмите «Готово, войти». Эгида подскажет, как один раз скопировать ключ."
+  en: "Open the OpenCode site and create an account.\n{pay}\nCome back here and press “Done, sign in”. Aegia will show how to copy a key, once."
+  es: "Abra el sitio de OpenCode y cree una cuenta.\n{pay}\nVuelva aquí y pulse «Listo, entrar». Aegia le indicará cómo copiar una clave, una sola vez."
+page_help_deepseek_steps:
+  ru: "Откройте сайт DeepSeek и создайте аккаунт.\n{pay}\nВернитесь сюда и нажмите «Готово, войти». Эгида подскажет, как один раз скопировать ключ."
+  en: "Open the DeepSeek site and create an account.\n{pay}\nCome back here and press “Done, sign in”. Aegia will show how to copy a key, once."
+  es: "Abra el sitio de DeepSeek y cree una cuenta.\n{pay}\nVuelva aquí y pulse «Listo, entrar». Aegia le indicará cómo copiar una clave, una sola vez."
+page_help_chatgpt_steps:
+  ru: "Откройте сайт ChatGPT, создайте аккаунт или войдите.\nВыберите тариф Plus и оплатите картой.\nВернитесь сюда и нажмите «Готово, войти»."
+  en: "Open the ChatGPT site and create an account or sign in.\nChoose the Plus plan and pay by card.\nCome back here and press “Done, sign in”."
+  es: "Abra el sitio de ChatGPT y cree una cuenta o entre.\nElija el plan Plus y pague con tarjeta.\nVuelva aquí y pulse «Listo, entrar»."
+page_help_grok_steps:
+  ru: "Откройте сайт Grok и войдите или создайте аккаунт.\nВыберите тариф Premium. Если предлагают пробный период, начните с него.\nВернитесь сюда и нажмите «Готово, войти»."
+  en: "Open the Grok site and sign in or create an account.\nChoose the Premium plan. If a trial is offered, start with it.\nCome back here and press “Done, sign in”."
+  es: "Abra el sitio de Grok y entre o cree una cuenta.\nElija el plan Premium. Si le ofrecen un periodo de prueba, empiece por él.\nVuelva aquí y pulse «Listo, entrar»."
+page_help_nous_steps:
+  ru: "Откройте сайт Nous Portal и создайте аккаунт.\nВыберите тариф Plus или пополните счёт.\nВернитесь сюда и нажмите «Готово, войти»."
+  en: "Open the Nous Portal site and create an account.\nChoose the Plus plan or add credit.\nCome back here and press “Done, sign in”."
+  es: "Abra el sitio de Nous Portal y cree una cuenta.\nElija el plan Plus o recargue saldo.\nVuelva aquí y pulse «Listo, entrar»."
+page_help_grok_end:
+  ru: "Подписка продлевается сама. Отменить нужно не позже чем за сутки до продления, там же, где оформляли. Если Эгида скажет, что тариф не подошёл, отмените его до конца пробного периода."
+  en: "The plan renews by itself. Cancel at least a day before it renews, where you bought it. If Aegia says the plan is not accepted, cancel it before the trial ends."
+  es: "La suscripción se renueva sola. Cancélela al menos un día antes de la renovación, donde la contrató. Si Aegia dice que el plan no sirve, cancélelo antes de que acabe la prueba."
+page_help_nous_end:
+  ru: "Подписку можно отменить на сайте в любой момент. Пока вы пользуетесь сервисом, раз в месяц он попросит войти заново, Эгида пришлёт ссылку."
+  en: "You can cancel the plan on the site at any time. While you use the service, it asks you to sign in again once a month; Aegia will send a link."
+  es: "Puede cancelar el plan en el sitio cuando quiera. Mientras use el servicio, una vez al mes le pedirá entrar de nuevo; Aegia le enviará un enlace."
+page_help_router_by:
+  ru: "Пополните счёт картой или криптовалютой USDC. Для начала хватит самой маленькой суммы, а криптовалюту сервис не возвращает."
+  en: "Add credit by card or with the USDC cryptocurrency. The smallest sum is enough to start, and crypto payments are not refunded."
+  es: "Recargue saldo con tarjeta o con la criptomoneda USDC. Para empezar basta la cantidad mínima, y los pagos en criptomoneda no se devuelven."
+page_help_router_by_card:
+  ru: "Пополните счёт картой. Для начала хватит самой маленькой суммы."
+  en: "Add credit by card. The smallest sum is enough to start."
+  es: "Recargue saldo con tarjeta. Para empezar basta la cantidad mínima."
+page_help_router_by_crypto:
+  ru: "Пополните счёт криптовалютой USDC. Начните с самой маленькой суммы: такой платёж сервис не возвращает."
+  en: "Add credit with the USDC cryptocurrency. Start with the smallest sum: the service does not refund such payments."
+  es: "Recargue saldo con la criptomoneda USDC. Empiece con la cantidad mínima: el servicio no devuelve esos pagos."
+page_help_opencode_by:
+  ru: "Выберите подписку Go и оплатите её. Кроме карты подойдёт баланс на сайте: его пополняют через Alipay и WeChat Pay, а при оформлении выбирают оплату с баланса (Credit)."
+  en: "Choose the Go plan and pay for it. Besides a card you can use your balance on the site: top it up with Alipay or WeChat Pay, then choose Credit when you take the plan."
+  es: "Elija el plan Go y páguelo. Además de la tarjeta sirve el saldo en el sitio: se recarga con Alipay o WeChat Pay y, al contratar, se elige pagar con saldo (Credit)."
+page_help_opencode_by_card:
+  ru: "Выберите подписку Go и оплатите картой."
+  en: "Choose the Go plan and pay by card."
+  es: "Elija el plan Go y pague con tarjeta."
+page_help_opencode_by_wallet:
+  ru: "Пополните на сайте баланс через Alipay или WeChat Pay. За это сервис берёт 4,6 % и ещё 0,31 $.\nВыберите подписку Go и оплату с баланса (Credit)."
+  en: "Add balance on the site with Alipay or WeChat Pay. The service charges 4.6% plus $0.31 for it.\nChoose the Go plan and pay with your balance (Credit)."
+  es: "Recargue saldo en el sitio con Alipay o WeChat Pay. El servicio cobra por ello un 4,6 % más 0,31 $.\nElija el plan Go y pague con el saldo (Credit)."
+page_help_opencode_by_upi:
+  ru: "Выберите подписку Go и оплатите через UPI."
+  en: "Choose the Go plan and pay with UPI."
+  es: "Elija el plan Go y pague con UPI."
+page_help_opencode_by_pix:
+  ru: "Выберите подписку Go и оплатите через Pix."
+  en: "Choose the Go plan and pay with Pix."
+  es: "Elija el plan Go y pague con Pix."
+page_help_deepseek_by:
+  ru: "Пополните счёт на небольшую сумму: картой, через PayPal, Alipay или WeChat Pay."
+  en: "Add a small amount of credit: by card, PayPal, Alipay or WeChat Pay."
+  es: "Añada un saldo pequeño: con tarjeta, PayPal, Alipay o WeChat Pay."
+page_help_deepseek_by_wallet:
+  ru: "Пополните счёт через Alipay или WeChat Pay, сначала на самую маленькую сумму."
+  en: "Add credit with Alipay or WeChat Pay, the smallest sum first."
+  es: "Añada saldo con Alipay o WeChat Pay, primero la cantidad mínima."
+page_help_deepseek_by_paypal:
+  ru: "Пополните счёт через PayPal, сначала на самую маленькую сумму."
+  en: "Add credit with PayPal, the smallest sum first."
+  es: "Añada saldo con PayPal, primero la cantidad mínima."
+page_help_how:
+  ru: "Ответьте на пару вопросов, и мы проведём вас по шагам. Платите вы только самому сервису, на его сайте. Данные карты Эгида не видит и не спрашивает."
+  en: "Answer a couple of questions and we will take you through it step by step. You pay only the service itself, on its own site. Aegia never sees or asks for your card."
+  es: "Responda a un par de preguntas y le guiaremos paso a paso. Usted paga solo al propio servicio, en su sitio. Aegia no ve ni pide los datos de su tarjeta."
+page_help_where:
+  ru: "Где вы живёте?"
+  en: "Where do you live?"
+  es: "¿Dónde vive?"
+page_help_where_how:
+  ru: "От страны зависит, какие сервисы откроются и чем можно заплатить. Мы угадали её по часовому поясу компьютера, поправьте, если не так. Ответ остаётся на этом компьютере."
+  en: "The country decides which services open and how you can pay. We guessed it from your computer’s time zone; correct it if it is wrong. The answer stays on this computer."
+  es: "Del país depende qué servicios se abren y cómo se puede pagar. Lo hemos supuesto por la zona horaria del ordenador; corríjalo si no es así. La respuesta se queda en este ordenador."
+page_help_where_pick:
+  ru: "Выберите страну"
+  en: "Choose a country"
+  es: "Elija un país"
+page_help_way_upi:
+  ru: "UPI"
+  en: "UPI"
+  es: "UPI"
+page_help_way_pix:
+  ru: "Pix"
+  en: "Pix"
+  es: "Pix"
+page_help_place_yes:
+  ru: "{country}: страна есть в списке, который публикует {service}. Проверено в декабре 2026 года."
+  en: "{country}: on the list of countries {service} publishes. Checked in December 2026."
+  es: "{country}: está en la lista de países que publica {service}. Comprobado en diciembre de 2026."
+page_help_place_unknown:
+  ru: "{country}: понятного списка стран у {service} мы не нашли. Сначала создайте аккаунт, а платите, только если сайт вас пустил."
+  en: "{country}: we found no clear list of countries from {service}. Create an account first, and pay only if the site lets you in."
+  es: "{country}: no hemos encontrado una lista clara de países de {service}. Primero cree la cuenta y pague solo si el sitio le deja entrar."
+page_help_place_no:
+  ru: "{country}: по правилам {service} сервис здесь не работает. Выберите другой способ."
+  en: "{country}: by the rules of {service}, the service does not work here. Choose another way."
+  es: "{country}: según las reglas de {service}, el servicio no funciona aquí. Elija otra forma."
+page_help_next:
+  ru: "Сделано, дальше"
+  en: "Done, next"
+  es: "Hecho, siguiente"
+page_help_undo:
+  ru: "Вернуться на шаг назад"
+  en: "Go back one step"
+  es: "Volver un paso atrás"
+page_help_else:
+  ru: "Не получается? Подобрать другой способ"
+  en: "Not working? Find another way"
+  es: "¿No funciona? Buscar otra forma"
+page_own_none:
+  ru: "Нет ни подписки, ни счёта? Проведём по шагам"
+  en: "No plan and no account? We’ll take you through it"
+  es: "¿Ni suscripción ni cuenta? Le guiamos paso a paso"
+page_plan_key_none:
+  ru: "Ещё нет счёта в {service}? Показать по шагам"
+  en: "No {service} account yet? Show me the steps"
+  es: "¿Aún no tiene cuenta en {service}? Ver los pasos"
+page_model_none:
+  ru: "Показать по шагам, как оформить"
+  en: "Show me step by step how to get it"
+  es: "Ver paso a paso cómo contratarlo"
+page_extra:
+  ru: "Для опытных: сильная модель и помощники"
+  en: "For the experienced: a strong model and helpers"
+  es: "Para expertos: modelo fuerte y ayudantes"
+page_extra_now:
+  ru: "Тяжёлые задачи: {model}"
+  en: "Heavy tasks: {model}"
+  es: "Tareas difíciles: {model}"
+page_extra_strong:
+  ru: "Сильная модель для тяжёлых задач"
+  en: "Strong model for heavy tasks"
+  es: "Modelo fuerte para tareas difíciles"
+page_extra_strong_how:
+  ru: "Обычная модель сама решает по смыслу просьбы, когда позвать сильную, и передаёт ей всю задачу. Под ответом будет видно, какая модель работала и сколько это стоило. В начатых беседах это заработает после команды /new. Рядом с моделью — примерная цена ста поручений; тяжёлая задача обычно дороже."
+  en: "The ordinary model judges by the meaning of your request when to call the strong one, and hands it the whole task. Under the answer you will see which model worked and what it cost. In conversations already open this starts after the /new command. Next to each model is the approximate price of a hundred tasks; a heavy task usually costs more."
+  es: "El modelo habitual decide por el sentido de su petición cuándo llamar al fuerte y le pasa toda la tarea. Bajo la respuesta verá qué modelo trabajó y cuánto costó. En las conversaciones ya abiertas empieza a funcionar tras el comando /new. Junto a cada modelo figura el precio aproximado de cien encargos; una tarea difícil suele costar más."
+page_extra_none:
+  ru: "Без сильной модели"
+  en: "No strong model"
+  es: "Sin modelo fuerte"
+page_extra_advised:
+  ru: "Советуем"
+  en: "Suggested"
+  es: "Recomendados"
+page_extra_share:
+  ru: "Какую часть потолка она может потратить"
+  en: "How much of the limit it may spend"
+  es: "Qué parte del límite puede gastar"
+page_extra_share_sum:
+  ru: "Не больше {sum} в день. Дальше тяжёлые задачи делает обычная модель."
+  en: "No more than {sum} a day. After that the ordinary model does heavy tasks."
+  es: "No más de {sum} al día. Después, las tareas difíciles las hace el modelo habitual."
+page_extra_helpers:
+  ru: "Помощники"
+  en: "Helpers"
+  es: "Ayudantes"
+page_extra_helpers_how:
+  ru: "Это небольшая работа, которую Эгида делает рядом с беседой. Каждому помощнику можно дать свою модель, расходы идут в тот же потолок."
+  en: "Small jobs Aegia does alongside the conversation. Each helper can have a model of its own; the cost counts towards the same limit."
+  es: "Son pequeños trabajos que Aegia hace junto a la conversación. Cada ayudante puede tener su propio modelo; el gasto cuenta en el mismo límite."
+page_extra_same:
+  ru: "Та же, что обычная"
+  en: "Same as the ordinary one"
+  es: "El mismo que el habitual"
+page_extra_mixed:
+  ru: "Сейчас разные, оставить"
+  en: "Different ones now, keep them"
+  es: "Ahora hay varios, dejarlos"
+page_helper_guard:
+  ru: "Проверка опасных действий"
+  en: "Checking risky actions"
+  es: "Revisión de acciones arriesgadas"
+page_helper_pictures:
+  ru: "Разбор картинок"
+  en: "Reading pictures"
+  es: "Lectura de imágenes"
+page_helper_summary:
+  ru: "Сжатие длинных бесед"
+  en: "Shortening long conversations"
+  es: "Resumen de conversaciones largas"
+page_helper_titles:
+  ru: "Названия бесед"
+  en: "Naming conversations"
+  es: "Títulos de las conversaciones"
+page_helper_learning:
+  ru: "Учёба на сделанном и порядок в навыках"
+  en: "Learning from past work and tidying skills"
+  es: "Aprender de lo hecho y ordenar las habilidades"
+page_helper_others:
+  ru: "Всё остальное"
+  en: "Everything else"
+  es: "Todo lo demás"
+trouble_extra_refused:
+  ru: "У модели {model} из раздела «Для опытных» сейчас нет подходящего тарифа. Выберите там другую."
+  en: "The model {model} from the section for the experienced has no suitable price plan now. Pick another one there."
+  es: "El modelo {model} de la sección para expertos no tiene ahora una tarifa adecuada. Elija otro allí."
+trouble_extra_low:
+  ru: "Модели {model} из раздела «Для опытных» нужен потолок хотя бы ${floor} в день. Поднимите потолок или выберите там другую."
+  en: "The model {model} from the section for the experienced needs a limit of at least ${floor} a day. Raise the limit or pick another one there."
+  es: "El modelo {model} de la sección para expertos necesita un límite de al menos ${floor} al día. Suba el límite o elija otro allí."
+trouble_extra_blind:
+  ru: "Модель {model} не видит картинки. Выберите для них другую."
+  en: "The model {model} cannot see pictures. Pick another one for them."
+  es: "El modelo {model} no ve imágenes. Elija otro para ellas."
+trouble_strong_same:
+  ru: "Это и есть ваша обычная модель. Выберите сильной другую."
+  en: "This is your ordinary model already. Pick another one as the strong model."
+  es: "Este ya es su modelo habitual. Elija otro como fuerte."

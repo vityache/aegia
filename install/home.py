@@ -14,8 +14,9 @@ from types import SimpleNamespace
 
 import yaml
 
-from ..core import capabilities, decisions, desktop, direct_plans, identity, limits
+from ..core import capabilities, decisions, desktop, direct_plans, identity, limits, strong, timetable
 from ..core.channels import CHAT
+from ..core.plans import PLANS
 
 PACKAGE = Path(__file__).resolve().parents[1]
 UNFINISHED = ".setup-unfinished"
@@ -24,8 +25,8 @@ PLACE = "place.json"  # only a home made by the installer has it, and only such 
 # How Hermes calls each access. "chatgpt" and "nous-portal" are names it keeps for itself.
 ACCESS = {"openrouter": ("openrouter", "chat_completions"), "chatgpt": ("chatgpt-plan", "codex_responses"),
           "nous": ("nous-plan", "chat_completions"), "grok": ("xai-oauth", "codex_responses"),
-          "minimax": ("minimax-oauth", "anthropic_messages"), "mistral": ("mistral-plan", "chat_completions"),
-          "zai": ("zai", "chat_completions")}
+          "minimax": ("minimax-oauth", "anthropic_messages"),
+          **{name: (service.provider, "chat_completions") for name, service in direct_plans.KEYS.items()}}
 NAMES = {"chatgpt": "ChatGPT", "nous": "Nous Portal"}
 PRICED = {"openrouter", "nous"}  # every request has its own price, so the ceiling works
 DIRECT = {"grok", "minimax", *direct_plans.KEYS}  # Hermes asks these by itself: it knows their ways, and their rules want it so
@@ -47,7 +48,7 @@ class Choice:
     token: str | None = None  # Telegram, when it was chosen
     owner: int = 1  # the Telegram number, or the only person of the chat in the browser
     access: str = "openrouter"
-    key: str | None = None  # OpenRouter's, Mistral's or Z.ai's
+    key: str | None = None  # OpenRouter's or a plan's
     per_day: Decimal | None = None
     zdr: bool = True
     language: str = "en"
@@ -129,8 +130,37 @@ def _tasks(provider, model, port):
     return slots
 
 
+# The side calls the owner can tell apart; the page shows every other one as "others".
+HELPERS = {"guard": ("aegia_reviewer", "approval"), "pictures": ("vision",), "summary": ("compression",), "titles": ("title_generation",),
+           "learning": ("background_review", "curator")}
+
+
+def _helper_slots(settings):
+    """Side calls that go through Aegia's own door. One the owner sent elsewhere by hand is not hers to change."""
+    door = str(settings["model"].get("base_url") or "").removesuffix("/v1") + "/task/"
+    mine = {name: slot for name, slot in (settings.get("auxiliary") or {}).items()
+            if isinstance(slot, dict) and str(slot.get("base_url") or "").startswith(door)}
+    named = {name for names in HELPERS.values() for name in names}
+    groups = {**HELPERS, "others": tuple(name for name in mine if name not in named)}
+    return {group: [mine[name] for name in names if name in mine] for group, names in groups.items()}
+
+
+def helpers(settings):
+    """The model of each group of helpers: "" for the ordinary one, None for several different ones."""
+    ordinary, found = settings["model"]["default"], {}
+    for group, slots in _helper_slots(settings).items():
+        models = {slot.get("model") or ordinary for slot in slots}
+        if models:
+            found[group] = None if len(models) > 1 else "" if models == {ordinary} else models.pop()
+    return found
+
+
 # Hermes asks through Aegia first: what she has already asked about is not asked again. Without her its own card stays.
 ONE_QUESTION = {"transport": decisions.TRANSPORT, "transport_fallback": "builtin"}
+
+
+def _talk_only(access):
+    return access in PLANS and PLANS[access].talk_only
 
 
 def config(choice, place):
@@ -173,7 +203,8 @@ def config(choice, place):
         "web": {"search_backend": "ddgs", "extract_backend": "keenable"},
         "image_gen": {"provider": "openrouter", "model": "google/gemini-nano-banana-3", "openrouter": {"surface": "chat"}},
         "stt": {"provider": "local", "language": ""},
-        "cron": {"proactive": False},
+        "cron": {"proactive": False, **({"model_provider": timetable.NOBODY} if _talk_only(access) else {})},
+        **({"curator": {"enabled": False}} if _talk_only(access) else {}),  # it tidies up at night, without the owner
         "onboarding": {"profile_build": "off"},
         # "Working, iteration 6, aegia_role" tells the owner nothing the page or Telegram does not show already.
         "display": {"language": choice.language, "long_running_notifications": False},
@@ -301,17 +332,68 @@ def _pilot(settings):
     return settings["plugins"]["entries"]["aegia"]["settings"]["pilot"]
 
 
-def change_model(choice, place):
-    """Another service, another model or another ceiling."""
+def _timetable(now, new, home, access):
+    """The owner's own service for tasks stays: the rules of the plan do not touch it."""
+    talk_only, cron = _talk_only(access), now.setdefault("cron", {})
+    if talk_only and not cron.get("model_provider"):
+        cron["model_provider"] = timetable.NOBODY
+        if "curator" not in now:
+            now["curator"] = dict(new["curator"])
+        timetable.rest(home, ACCESS[access][0])
+    elif not talk_only and cron.get("model_provider") == timetable.NOBODY:
+        del cron["model_provider"]
+        if now.get("curator") == {"enabled": False}:
+            del now["curator"]
+        timetable.wake(home)
+
+
+def _allow(home, models):
+    """The owner has just picked these, so their own list of allowed models lets them through."""
+    from ..core import yaml_data
+
+    block = yaml_data.loads((home / "limits.yaml").read_text(encoding="utf-8"))["limits"]
+    if block.get("models") and (fresh := [model for model in dict.fromkeys(models) if model not in block["models"]]):
+        block["models"] = [*block["models"], *fresh]
+        private(home / "limits.yaml", "limits: " + json.dumps(block, default=str) + "\n")
+
+
+def _reviewer(home, provider, model):
+    reviewer = yaml.safe_load((home / "reviewer.yaml").read_text(encoding="utf-8"))
+    reviewer["reviewer"].update(provider=provider, model=model)
+    private(home / "reviewer.yaml", yaml.safe_dump(reviewer, sort_keys=False))
+
+
+def change_extras(place, model, share, picked):
+    """The strong model ("" for none), its share of the ceiling, and the models of the helpers named in ``picked`` ("" for the ordinary one)."""
+    home, now = place.home, read_config(place.home)
+    now = strong.choose(now, model, share) if model else strong.forget(now)
+    ordinary = now["model"]["default"]
+    for group, slots in _helper_slots(now).items():
+        if group in picked:
+            for slot in slots:
+                slot["model"] = picked[group] or ordinary
+    _allow(home, [name for name in picked.values() if name])
+    _reviewer(home, now["model"]["provider"], now["auxiliary"]["aegia_reviewer"]["model"])
+    private(home / "config.yaml", _yaml(now))
+
+
+def change_model(choice, place, keep=True):
+    """Another service, another model or another ceiling. With ``keep`` the strong model and the helpers' own models stay while the service does."""
     from ..core import yaml_data
 
     home, now, new = place.home, read_config(place.home), config(choice, place)
     router = choice.access == "openrouter"
+    keep = keep and router and now["model"].get("provider") == new["model"]["provider"]
+    own = {name: slot["model"] for name, slot in (now.get("auxiliary") or {}).items()
+           if isinstance(slot, dict) and slot.get("model") not in (None, now["model"]["default"])} if keep else {}
+    chosen = strong.settings(now) if keep else None
+    if chosen is None or chosen.model == choice.model:
+        now = strong.forget(now)
     now["model"] = new["model"]
     now["providers"] = {**{name: route for name, route in (now.get("providers") or {}).items()
                            if name not in [known for known, _ in ACCESS.values()]}, **new["providers"]}
     before = {name: slot for name, slot in (now.get("auxiliary") or {}).items() if name != "openrouter_model"}
-    now["auxiliary"] = {**before, **new["auxiliary"]}
+    now["auxiliary"] = {**before, **{name: {**slot, "model": own[name]} if name in own else slot for name, slot in new["auxiliary"].items()}}
     pilot = _pilot(now)
     for name in ("plan", "door"):
         pilot.pop(name, None)
@@ -321,6 +403,7 @@ def change_model(choice, place):
             tools.append("image_gen")
         elif not router and "image_gen" in tools:
             tools.remove("image_gen")
+    _timetable(now, new, home, choice.access)
     if router:
         private(home / ".secrets" / "openrouter.key", choice.key + "\n")
     _change_env(home, ACCESS_NAMES, _access_known(choice, new, (home / ".secrets/adapter.key").read_text().strip()))
@@ -329,9 +412,7 @@ def change_model(choice, place):
         block["models"] = [*block["models"], choice.model]  # the owner has just allowed it
     private(home / "limits.yaml", "limits: " + json.dumps(block | _ceiling(choice), default=str) + "\n")
     limits.settings(home / "limits.yaml")
-    reviewer = yaml.safe_load((home / "reviewer.yaml").read_text(encoding="utf-8"))
-    reviewer["reviewer"].update(provider=new["model"]["provider"], model=choice.model)
-    private(home / "reviewer.yaml", yaml.safe_dump(reviewer, sort_keys=False))
+    _reviewer(home, new["model"]["provider"], now["auxiliary"]["aegia_reviewer"]["model"])
     private(home / "config.yaml", _yaml(now))
     if router:
         _pool((home / ".secrets/adapter.key").read_text().strip(), "openrouter")

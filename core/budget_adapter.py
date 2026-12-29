@@ -16,8 +16,8 @@ from uuid import uuid4
 
 from aiohttp import ClientError, ClientSession, ClientTimeout, web
 
-from . import (adapter_receipts, billing, device_sign_in, limits, nous_route, openrouter_route, picture_route,
-               provider_gate, spend, task_budget)
+from . import (adapter_receipts, billing, device_sign_in, direct_plans, limits, nous_route, openrouter_route, picture_route,
+               provider_gate, spend, strong, task_budget)
 from .words import tr
 
 OPENROUTER = "https://openrouter.ai/api/v1"
@@ -122,13 +122,14 @@ async def _stream(request, upstream, settle, bill, disconnect):
     return response
 
 
-DIRECT = ("grok", "minimax", "mistral", "zai")  # Hermes asks these by itself
+DIRECT = ("grok", "minimax", *direct_plans.KEYS)  # Hermes asks these by itself
 
 
 def build_app(endpoint, credential, current_route, *, upstream_key=None, contract=openrouter_route.CONTRACT,
-              listing=None, main_model=None, receipt_lookup=None, current_picture_route=None,
+              listing=None, main_model=None, receipt_lookup=None, current_picture_route=None, strong_route=None,
               service="OpenRouter", account_key=None, signed_out=""):
     """current_route(model) returns a priced route, None while prices are unverified, or raises Refused.
+    strong_route(model) does the same for the one model the owner chose for heavy tasks.
 
     account_key() gives the current key of an account whose keys change, or raises SignedOut."""
     jobs = set()
@@ -153,7 +154,8 @@ def build_app(endpoint, credential, current_route, *, upstream_key=None, contrac
             return _error(400, "price_unknown", tr("Безопасная верхняя граница цены неизвестна."))
         picture = current_picture_route is not None and body.get("model") == picture_route.MODEL
         try:
-            route = current_picture_route() if picture else await current_route(body.get("model"))
+            priced = strong_route if strong_route and request.match_info.get("task") == strong.ROLE else current_route
+            route = current_picture_route() if picture else await priced(body.get("model"))
         except openrouter_route.Refused as exc:
             return _error(400, exc.args[0], _refusal(exc, service))
         except (ClientError, TimeoutError, LookupError, TypeError, ValueError, limits.SettingsError) as exc:
@@ -188,7 +190,8 @@ def build_app(endpoint, credential, current_route, *, upstream_key=None, contrac
                                                            adapter_contract=attempt_contract, model=body["model"])
         except (task_budget.BudgetError, limits.SettingsError, OSError, sqlite3.Error) as exc:
             denied = provider_gate._denial(ledger, exc)
-            return _error(400, "budget_denied", denied["message"])
+            code = "strong_share" if exc.args[:1] == ("strong_share",) else "budget_denied"
+            return _error(400, code, denied["message"])
 
         settled = False
         # Pictures and older routes are billed by the receipt inside the answer.
@@ -359,6 +362,14 @@ def build_app(endpoint, credential, current_route, *, upstream_key=None, contrac
                 answer["least"] = str(least[model])
             return web.json_response(answer)
 
+        async def strong_ready():
+            """Whether the owner's strong model can be bought now; None when none is chosen."""
+            try:
+                chosen = strong.settings()
+                return None if chosen is None else await strong_route(chosen.model) is not None
+            except (ClientError, TimeoutError, LookupError, TypeError, ValueError, limits.SettingsError):
+                return False  # Refused is a ValueError too
+
         async def paid_health(_request):
             try:
                 route = await paid_route(main_model())
@@ -369,6 +380,8 @@ def build_app(endpoint, credential, current_route, *, upstream_key=None, contrac
                 payload.update(model=route.model, endpoint=route.tag)
             if current_picture_route is not None:
                 payload["pictures"] = current_picture_route() is not None
+            if strong_route is not None and (ready := await strong_ready()) is not None:
+                payload["strong"] = ready
             return web.json_response(payload, status=200 if route is not None else 503)
 
         app.router.add_get("/health", health)
@@ -471,6 +484,9 @@ async def _serve_catalog(prices, refresh, build, port):
     async def current_route(model):
         return await prices.route(model) if fresh() else None
 
+    async def strong_route(model):
+        return await prices.strong(model) if fresh() else None
+
     async def listing():
         if not fresh():
             raise LookupError("prices are not verified yet")
@@ -478,7 +494,7 @@ async def _serve_catalog(prices, refresh, build, port):
 
     catalog = asyncio.create_task(keep_fresh())
     try:
-        await serve(build(current_route, listing, fresh), port)
+        await serve(build(current_route, listing, fresh, strong_route), port)
     finally:
         catalog.cancel()
         await asyncio.gather(catalog, return_exceptions=True)
@@ -496,7 +512,7 @@ async def live_nous(port, upstream):
 
     prices = nous_route.Catalog(fetch, limits.settings)
 
-    def build(current_route, listing, _fresh):
+    def build(current_route, listing, _fresh, _strong_route):
         app = build_app(base + "/chat/completions", credential, current_route, contract=openrouter_route.NOUS, listing=listing,
                         main_model=configured_model, service="Nous Portal", account_key=device_sign_in.nous_key,
                         signed_out=device_sign_in.refusal("nous", port))
@@ -529,9 +545,9 @@ async def live(port):
                                  headers={"Authorization": f"Bearer {upstream_key}"}) as client:
             return await fetch_receipt(client, generation)
 
-    def build(current_route, listing, fresh):
+    def build(current_route, listing, fresh, strong_route):
         return build_app(OPENROUTER + "/chat/completions", credential, current_route, upstream_key=upstream_key,
-                         listing=listing, main_model=configured_model, receipt_lookup=receipt,
+                         listing=listing, main_model=configured_model, receipt_lookup=receipt, strong_route=strong_route,
                          current_picture_route=lambda: drawing if fresh() else None)
 
     await _serve_catalog(prices, refresh, build, port)

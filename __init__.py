@@ -8,7 +8,7 @@ that would close it.
 
 from __future__ import annotations
 
-__version__ = "0.1.1"
+__version__ = "0.1.2"
 
 
 def register(ctx) -> None:
@@ -18,7 +18,7 @@ def register(ctx) -> None:
     from . import cli, commands
     from .core.tool_gate import pre_tool_call
     from .core.router.hooks import pre_llm_call
-    from .core import about, capabilities, decisions, identity, language, remembered, role, role_notes, self_check, spend, spend_prices
+    from .core import about, capabilities, decisions, identity, language, remembered, role, role_notes, self_check, spend, spend_prices, strong, timetable
     from .core.spend_notices import SpendNotices
     from .core.reviewer import runtime as reviewer_runtime
     from .core.words import tr
@@ -53,6 +53,7 @@ def register(ctx) -> None:
     else:
         ctx.register_hook("pre_tool_call", pre_tool_call)
         ctx.register_hook("pre_tool_call", reviewer_runtime.pre_tool_call)
+    ctx.register_hook("pre_tool_call", timetable.before_tool)
     ctx.register_approval_transport(decisions.TRANSPORT, decisions.already_answered)
     ctx.register_hook("pre_approval_request", decisions.pre_approval_request)
     ctx.register_hook("pre_llm_call", reviewer_runtime.pre_llm_call)
@@ -87,6 +88,12 @@ def register(ctx) -> None:
     ctx.register_hook("post_api_request", spend.post_api_request)
     ctx.register_hook("api_request_error", spend.api_request_error)
     ctx.register_hook("post_auxiliary_call", spend.post_auxiliary_call)
+    ctx.register_delegation_provider(strong.provider())
+    work = strong.Work()
+    ctx.register_hook("subagent_start", work.started)
+    ctx.register_hook("post_api_request", work.answered)
+    ctx.register_hook("api_request_error", work.failed)
+    ctx.register_hook("transform_llm_output", work.under)
     notices = SpendNotices(ctx.post_message)
     ctx.register_hook("post_api_request", notices.daily)
     ctx.register_hook("api_request_error", notices.balance)

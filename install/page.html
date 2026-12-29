@@ -53,6 +53,7 @@ label.field { display: block; font-size: 14px; color: var(--soft); margin-top: 1
 .all { max-height: 320px; overflow: auto; margin-top: 10px; padding: 2px; }
 .all .choice { padding: 7px 12px; }
 details { margin: 14px 0 0; }
+#extra select { width: 100%; margin-top: 4px; }
 summary { cursor: pointer; }
 .tick { display: flex; gap: 10px; align-items: baseline; margin: 9px 0; }
 .tick ul, .stay ul { margin: 2px 0 0; padding: 0; list-style: none; color: var(--soft); font-size: 14px; overflow-wrap: anywhere; }
@@ -81,6 +82,7 @@ ol.steps li.failed::before { background: var(--bad); border-color: var(--bad); }
   padding: 22px 20px; display: flex; flex-direction: column; min-height: 0; cursor: pointer; font-weight: 400; position: relative; text-decoration: none; }
 .card:hover { border-color: var(--ink); }
 .card[aria-pressed=true] { border-color: var(--ink); background: var(--tint); }
+.card .unsure { align-self: flex-start; font-size: 14px; font-weight: 700; border-bottom: 2px solid currentColor; padding-bottom: 2px; margin-bottom: 14px; }
 .card .icon { width: 60px; height: 60px; margin-bottom: 14px; }
 .card h2 { font-size: 24px; line-height: 1.25; margin-bottom: 4px; }
 .card .for { color: var(--soft); margin-bottom: 14px; }
@@ -107,6 +109,14 @@ ol.steps li.failed::before { background: var(--bad); border-color: var(--bad); }
 button.mini { font: inherit; text-align: start; min-height: 0; }
 .mini:hover, .mini[aria-pressed=true] { border-color: var(--ink); }
 .mini[aria-pressed=true] { background: var(--tint); }
+#guide-steps { padding-inline-start: 26px; }
+#guide-steps li { margin-bottom: 8px; }
+#guide-steps li.later { color: var(--soft); }
+#guide-steps li.now > span { font-weight: 700; }
+#guide-steps li.done > span::after { content: " ✓"; font-weight: 700; }
+#guide-do { margin: 12px 0; }
+#own .minis { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr)); }
+#own .mini[hidden] { display: none; }
 .mini svg { width: 34px; height: 34px; flex: none; }
 .mini b { display: block; font-weight: 700; line-height: 1.3; }
 .mini small { color: var(--soft); font-size: 13px; line-height: 1.3; display: block; }
@@ -141,7 +151,7 @@ button.grave { background: var(--bad); border-color: var(--bad); color: var(--gr
   <p class="told" id="told" role="status" hidden></p>
   <section class="part"><h2><i class="dot" id="well-dot"></i><span id="well"></span></h2><p id="well-how" hidden></p>
     <div class="row"><a class="button" id="over-chat" href="/chat" data-w="done_chat"></a><button class="quiet" id="over-restart" data-w="restart"></button></div></section>
-  <section class="part"><h2 data-w="over_brain"></h2><p id="over-model"></p><div class="row"><button class="quiet" id="over-brain" data-w="change"></button></div></section>
+  <section class="part"><h2 data-w="over_brain"></h2><p id="over-model"></p><p id="over-strong" hidden></p><p id="over-timetable" class="warn small" hidden></p><div class="row"><button class="quiet" id="over-brain" data-w="change"></button></div></section>
   <section class="part"><h2 data-w="over_where"></h2><dl class="sum" id="over-places"></dl></section>
   <section class="part"><h2 data-w="over_version"></h2><p id="over-now"></p>
     <div id="over-offer" hidden><p><b id="offer-name"></b></p><p id="offer-news" style="white-space:pre-wrap"></p></div>
@@ -160,7 +170,7 @@ button.grave { background: var(--bad); border-color: var(--bad); color: var(--gr
 <div class="screen" data-step="where" hidden>
   <h1 data-w="where"></h1><p class="lead" data-w="where_how"></p>
   <div class="cards">
-  <button class="card" id="pick-chat" type="button" aria-pressed="false"><svg class="icon" viewBox="0 0 64 64" aria-hidden="true"><rect x="3" y="7" width="58" height="50" style="fill:var(--ink)"/><path d="M3 19h58" style="stroke:var(--tint)" stroke-width="2.500"/><circle cx="11" cy="13" r="2" style="fill:var(--tint)"/><circle cx="18" cy="13" r="2" style="fill:var(--tint)"/><path d="M15 26h25a3 3 0 0 1 3 3v7a3 3 0 0 1-3 3H23l-6 5v-5h-2a3 3 0 0 1-3-3v-7a3 3 0 0 1 3-3z" style="fill:var(--tint)"/><path d="M47 34h3a3 3 0 0 1 3 3v6a3 3 0 0 1-3 3h-1v4l-5-4h-7a3 3 0 0 1-3-3" fill="none" style="stroke:var(--tint)" stroke-width="2.500"/></svg><h2 data-w="chat"></h2><span class="for" data-w="chat_for"></span>
+  <button class="card" id="pick-chat" type="button" aria-pressed="false"><svg class="icon" viewBox="0 0 64 64" aria-hidden="true"><rect x="3" y="7" width="58" height="50" style="fill:var(--ink)"/><path d="M3 19h58" style="stroke:var(--tint)" stroke-width="2.500"/><circle cx="11" cy="13" r="2" style="fill:var(--tint)"/><circle cx="18" cy="13" r="2" style="fill:var(--tint)"/><path d="M15 26h25a3 3 0 0 1 3 3v7a3 3 0 0 1-3 3H23l-6 5v-5h-2a3 3 0 0 1-3-3v-7a3 3 0 0 1 3-3z" style="fill:var(--tint)"/><path d="M47 34h3a3 3 0 0 1 3 3v6a3 3 0 0 1-3 3h-1v4l-5-4h-7a3 3 0 0 1-3-3" fill="none" style="stroke:var(--tint)" stroke-width="2.500"/></svg><span class="unsure" data-w="unsure"></span><h2 data-w="chat"></h2><span class="for" data-w="chat_for"></span>
   <ul><li data-w="chat_plus1"></li><li data-w="chat_plus2"></li><li class=minus data-w="chat_minus"></li></ul><span class="go" data-w="choose"></span></button>
   <button class="card" id="pick-telegram" type="button" aria-pressed="false"><svg class="icon" viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="32" fill="#2a9fd8"/><path d="M14.500 31.600 47.800 18.700c1.500-.6 2.900.4 2.400 2.700l-5.700 26.700c-.4 1.900-1.500 2.300-3.100 1.500l-8.600-6.400-4.200 4c-.5.500-.9.900-1.700.9l.6-8.800 16-14.500c.7-.6-.2-1-1.100-.4L22.600 36.900l-8.500-2.700c-1.800-.6-1.900-1.900.4-2.600z" fill="#fff"/></svg><h2 data-w="telegram"></h2><span class="for" data-w="telegram_for"></span>
   <ul><li data-w="telegram_plus1"></li><li data-w="telegram_plus2"></li><li class=minus data-w="telegram_minus"></li></ul><span class="go" data-w="choose"></span></button>
@@ -196,35 +206,44 @@ button.grave { background: var(--bad); border-color: var(--bad); color: var(--gr
 <div class="screen" data-step="brain" hidden>
   <h1 data-w="brain"></h1><p class="lead" data-w="brain_how"></p>
   <div class="cards">
-  <a class="card" id="brain-chatgpt" href="/chatgpt"><h2 data-w="plan"></h2><span class="for" data-w="plan_for"></span>
-  <ul><li data-w="plan_plus1"></li><li data-w="plan_plus2"></li><li class=minus data-w="plan_minus"></li></ul><span class="go" data-w="plan_go"></span></a>
-  <a class="card" id="brain-pay" href="/openrouter"><h2 data-w="pay"></h2><span class="for" data-w="pay_for"></span>
-  <ul><li data-w="pay_plus1"></li><li data-w="pay_plus2"></li><li class=minus data-w="pay_minus"></li></ul><span class="go" data-w="router_go"></span></a>
-  <a class="card" id="brain-free" href="/openrouter"><h2 data-w="free"></h2><span class="for" data-w="free_for"></span>
-  <ul><li data-w="free_plus1"></li><li class=minus data-w="free_minus"></li></ul><span class="go" data-w="router_go"></span></a>
+  <a class="card" id="brain-free" href="/openrouter"><span class="unsure" data-w="unsure"></span><h2 data-w="free"></h2><span class="for" data-w="free_for"></span>
+  <ul><li data-w="free_plus1"></li><li class=minus data-w="free_english"></li><li class=minus data-w="free_minus"></li></ul><span class="go" data-w="router_go"></span></a>
+  <button class="card" id="brain-own" type="button" aria-controls="own" aria-expanded="false"><h2 data-w="own"></h2><span class="for" data-w="own_for"></span>
+  <ul><li data-w="own_plus1"></li><li data-w="own_plus2"></li><li class=minus data-w="own_minus"></li></ul><span class="go" data-w="own_go"></span></button>
+  <button class="card" id="help-open" type="button"><h2 data-w="find"></h2><span class="for" data-w="find_for"></span>
+  <ul><li data-w="find_plus1"></li><li data-w="find_plus2"></li></ul><span class="go" data-w="find_go"></span></button>
   </div>
-  <p class="soft small" data-w="more_plans" style="margin:0 0 4px"></p>
-  <div class="minis">
+  <section id="own" hidden><h2 data-w="own_which"></h2>
+  <div class="minis" style="margin-top:12px">
+  <a class="mini" id="brain-chatgpt" href="/chatgpt"><svg viewBox="0 0 34 34" aria-hidden="true"><rect width="34" height="34" rx="8" fill="#1f6f5c"/><text x="17" y="23" text-anchor="middle" font-size="17" font-weight="700" fill="#fff">C</text></svg><span><b>ChatGPT</b><small data-w="plan_for"></small></span></a>
+  <a class="mini" id="brain-pay" href="/openrouter"><svg viewBox="0 0 34 34" aria-hidden="true"><rect width="34" height="34" rx="8" fill="#54555c"/><text x="17" y="23" text-anchor="middle" font-size="17" font-weight="700" fill="#fff">R</text></svg><span><b>OpenRouter</b><small data-w="pay_for"></small></span></a>
   <a class="mini" id="brain-grok" href="/device/grok" target="_blank" rel="noreferrer"><svg viewBox="0 0 34 34" aria-hidden="true"><rect width="34" height="34" rx="8" fill="#1c2321"/><text x="17" y="23" text-anchor="middle" font-size="17" font-weight="700" fill="#fff">G</text></svg><span><b>Grok</b><small data-w="grok_for"></small></span></a>
   <a class="mini" id="brain-nous" href="/device/nous" target="_blank" rel="noreferrer"><svg viewBox="0 0 34 34" aria-hidden="true"><rect width="34" height="34" rx="8" fill="#3d5a80"/><text x="17" y="23" text-anchor="middle" font-size="17" font-weight="700" fill="#fff">N</text></svg><span><b>Nous Portal</b><small data-w="nous_for"></small></span></a>
   <button class="mini" id="brain-mistral" type="button"><svg viewBox="0 0 34 34" aria-hidden="true"><rect width="34" height="34" rx="8" fill="#b4530a"/><text x="17" y="23" text-anchor="middle" font-size="17" font-weight="700" fill="#fff">M</text></svg><span><b>Mistral</b><small data-w="mistral_for"></small></span></button>
-  <button class="mini" id="brain-zai" type="button"><svg viewBox="0 0 34 34" aria-hidden="true"><rect width="34" height="34" rx="8" fill="#5b4b8a"/><text x="17" y="23" text-anchor="middle" font-size="17" font-weight="700" fill="#fff">Z</text></svg><span><b>Z.ai</b><small data-w="zai_for"></small></span></button>
-  <a class="mini" id="brain-minimax" href="/device/minimax" target="_blank" rel="noreferrer"><svg viewBox="0 0 34 34" aria-hidden="true"><rect width="34" height="34" rx="8" fill="#a3324f"/><text x="17" y="23" text-anchor="middle" font-size="17" font-weight="700" fill="#fff">M</text></svg><span><b>MiniMax</b><small data-w="minimax_for"></small></span></a>
+  <button class="mini" id="brain-opencode" type="button"><svg viewBox="0 0 34 34" aria-hidden="true"><rect width="34" height="34" rx="8" fill="#3f4a3c"/><text x="17" y="23" text-anchor="middle" font-size="17" font-weight="700" fill="#fff">O</text></svg><span><b>OpenCode Go</b><small data-w="opencode_for"></small></span></button>
+  <button class="mini" id="brain-deepseek" type="button"><svg viewBox="0 0 34 34" aria-hidden="true"><rect width="34" height="34" rx="8" fill="#2f4b7c"/><text x="17" y="23" text-anchor="middle" font-size="17" font-weight="700" fill="#fff">D</text></svg><span><b>DeepSeek</b><small data-w="deepseek_for"></small></span></button>
+  <button class="mini" id="brain-qwen" type="button"><svg viewBox="0 0 34 34" aria-hidden="true"><rect width="34" height="34" rx="8" fill="#6b4a8f"/><text x="17" y="23" text-anchor="middle" font-size="17" font-weight="700" fill="#fff">Q</text></svg><span><b>Qwen</b><small data-w="qwen_for"></small></span></button>
+  <button class="mini" hidden id="brain-zai" type="button"><svg viewBox="0 0 34 34" aria-hidden="true"><rect width="34" height="34" rx="8" fill="#5b4b8a"/><text x="17" y="23" text-anchor="middle" font-size="17" font-weight="700" fill="#fff">Z</text></svg><span><b>Z.ai</b><small data-w="zai_for"></small></span></button>
+  <a class="mini" hidden id="brain-minimax" href="/device/minimax" target="_blank" rel="noreferrer"><svg viewBox="0 0 34 34" aria-hidden="true"><rect width="34" height="34" rx="8" fill="#a3324f"/><text x="17" y="23" text-anchor="middle" font-size="17" font-weight="700" fill="#fff">M</text></svg><span><b>MiniMax</b><small data-w="minimax_for"></small></span></a>
   </div>
+  <p class="small soft" data-w="own_pictures" style="margin:12px 0 16px"></p>
+  <button class="quiet" id="own-none" type="button" data-w="own_none"></button>
+  </section>
   <section id="plan-key" style="margin-top:14px" hidden>
     <h2 id="plan-key-name"></h2>
+    <p id="plan-key-timetable" class="warn" style="margin-top:10px" hidden></p>
     <ol style="padding-inline-start:22px;margin:12px 0"><li><a id="plan-key-page" target="_blank" rel="noreferrer"></a></li><li data-w="plan_key_make"></li><li data-w="plan_key_paste"></li></ol>
     <label class="field" for="plan-key-value" id="plan-key-label"></label>
     <div class="row"><input id="plan-key-value" type="password" autocomplete="off" spellcheck="false"><button id="plan-key-go" type="button" data-w="bot_check"></button></div>
     <p class="small soft" data-w="plan_key_what" style="margin:0"></p>
     <p class="trouble" id="plan-key-trouble" role="alert" hidden></p>
+    <p style="margin:12px 0 0"><button class="link" id="plan-key-none" type="button"></button></p>
   </section>
   <section id="device-wait" style="margin-top:14px" hidden><p id="device-how"></p><a id="device-again" target="_blank" rel="noreferrer" data-w="device_again"></a></section>
   <p class="trouble" id="device-trouble" role="alert" hidden></p>
-  <button class="quiet wide" id="help-open" type="button" data-w="help_open"></button>
   <p class="trouble" id="plan-trouble" role="alert" hidden></p>
   <p class="trouble" id="key-trouble" role="alert" hidden></p>
-  <details><summary data-w="router_what"></summary><p class="small soft" data-w="router_about" style="margin-top:10px"></p>
+  <details id="expert"><summary data-w="expert"></summary><p class="small soft" data-w="expert_how" style="margin-top:10px"></p><p class="small soft" data-w="router_about"></p>
     <label class="field" for="key" data-w="key"></label>
     <div class="row"><input id="key" type="password" autocomplete="off" spellcheck="false"><button class="quiet" id="key-go" data-w="bot_check"></button></div>
   </details>
@@ -232,14 +251,21 @@ button.grave { background: var(--bad); border-color: var(--bad); color: var(--gr
 
 <div class="screen" data-step="help" hidden>
   <h1 data-w="help"></h1><p class="lead" data-w="help_how"></p>
-  <section><h2 id="help-pay-name" data-w="help_pay"></h2><div id="help-pay" role="radiogroup" aria-labelledby="help-pay-name" style="margin-top:12px"></div></section>
+  <section><h2><label for="country" data-w="help_where"></label></h2><p class="small soft" data-w="help_where_how" style="margin:8px 0 12px"></p><select id="country" style="width:100%"></select></section>
+  <section id="help-pay-box"><h2 id="help-pay-name" data-w="help_pay"></h2><div id="help-pay" role="radiogroup" aria-labelledby="help-pay-name" style="margin-top:12px"></div></section>
+  <section id="help-way-box" hidden><h2 id="help-way-name" data-w="help_way"></h2><div id="help-way" role="radiogroup" aria-labelledby="help-way-name" style="margin-top:12px"></div></section>
   <section id="help-like-box" hidden><h2 id="help-like-name" data-w="help_like"></h2><div id="help-like" role="radiogroup" aria-labelledby="help-like-name" style="margin-top:12px"></div></section>
   <section id="guide" hidden>
+    <p id="guide-instead" class="soft" data-w="help_instead" hidden></p>
     <h2 id="guide-name"></h2><p id="guide-why" style="margin-top:8px"></p>
+    <p id="guide-timetable" class="warn" hidden></p>
+    <p id="guide-place" hidden></p>
     <ol id="guide-steps"></ol>
+    <div id="guide-do"><div class="row"><button id="guide-next" type="button" data-w="help_next"></button><button id="guide-go" type="button" data-w="help_ready"></button><a class="button quiet" id="guide-site" target="_blank" rel="noreferrer"></a></div>
+      <button class="link small" id="guide-undo" type="button" data-w="help_undo"></button></div>
     <p id="guide-more"><a id="guide-link" target="_blank" rel="noreferrer"></a></p>
     <dl><dt data-w="help_price"></dt><dd id="guide-price"></dd><dt data-w="help_end"></dt><dd id="guide-end"></dd></dl>
-    <div class="row"><a class="button quiet" id="guide-site" target="_blank" rel="noreferrer"></a><button id="guide-go" type="button" data-w="help_ready"></button></div>
+    <p><button class="link" id="guide-else" type="button" data-w="help_else"></button></p>
     <p class="small soft" data-w="help_checked"></p>
     <p class="small soft" style="margin:16px 0 0" data-w="help_others"></p><div class="pills" id="guide-others"></div>
   </section>
@@ -247,16 +273,27 @@ button.grave { background: var(--bad); border-color: var(--bad); color: var(--gr
 
 <div class="screen" data-step="model" hidden>
   <h1 data-w="model"></h1><p class="lead"><span id="model-lead"></span> <a id="usage" href="https://chatgpt.com/settings/usage" target="_blank" rel="noreferrer" data-w="plan_usage" hidden></a></p>
+  <p id="model-timetable" class="warn" hidden></p>
   <p id="key-empty" class="warn" hidden><span id="key-empty-how"></span> <a id="key-credit" href="https://openrouter.ai/settings/credits" target="_blank" rel="noreferrer" data-w="key_credit"></a></p>
   <p id="models-wait" class="soft" data-w="loading"></p>
   <p class="trouble" id="model-trouble" role="alert" hidden></p>
-  <p id="renew-box" hidden><button class="link small" id="renew" type="button" data-w="renew"></button></p>
+  <p id="renew-box" hidden><button class="link small" id="renew" type="button" data-w="renew"></button> <button class="link small" id="model-none" type="button" data-w="model_none" style="margin-inline-start:16px"></button></p>
   <div id="models" hidden>
     <div id="picks" role="radiogroup"></div>
+    <details id="more-box" hidden><summary id="more-count"></summary><p class="small soft" data-w="more_how" style="margin-top:10px"></p><div class="all" id="more" role="radiogroup"></div></details>
     <details id="all-box"><summary id="all-count"></summary>
       <div class="row"><input id="search" type="text" autocomplete="off"></div>
       <div class="all" id="all" role="radiogroup"></div>
       <label class="tick small" id="private-box"><input type="checkbox" id="private" checked><span data-w="private"></span></label>
+    </details>
+    <details id="extra" hidden><summary data-w="extra"></summary>
+      <label class="field" for="extra-strong" data-w="extra_strong"></label><select id="extra-strong"></select>
+      <p id="extra-price" style="margin:6px 0 0" hidden></p>
+      <p class="small soft" data-w="extra_strong_how" style="margin:6px 0 0"></p>
+      <div id="extra-share-box"><label class="field" for="extra-share" data-w="extra_share"></label><select id="extra-share" style="width:auto"></select>
+      <p class="small soft" id="extra-sum" style="margin:6px 0 0" hidden></p></div>
+      <h2 data-w="extra_helpers" style="margin:22px 0 4px;font-size:20px"></h2><p class="small soft" data-w="extra_helpers_how" style="margin:0"></p>
+      <div id="extra-helpers"></div>
     </details>
     <p class="small soft" id="cost-note" style="margin-top:14px" data-w="cost_note"></p>
   </div>

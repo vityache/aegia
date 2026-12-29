@@ -11,7 +11,7 @@ from decimal import Decimal
 import sqlite3
 from zoneinfo import ZoneInfo
 
-from . import costs
+from . import costs, strong
 from .limits import Settings
 from .task_budget import BudgetDenied, BudgetError, Ledger
 from .words import tr
@@ -54,7 +54,7 @@ def _moment(raw: str) -> datetime:
         raise BudgetError("invalid_admission_time") from None
 
 
-def _rows(db: sqlite3.Connection, zone: str):
+def _rows(db: sqlite3.Connection, zone: str, role: str | None = None):
     # Read old schemas without altering them. Undated nonzero spending blocks
     # admission; assigning a migration-time date would manufacture coverage.
     columns = {row[1] for row in db.execute("PRAGMA table_info(attempts)")}
@@ -62,7 +62,8 @@ def _rows(db: sqlite3.Connection, zone: str):
     at = "a.admitted_at" if "admitted_at" in columns else "NULL"
     contract = "p.contract" if "adapter_attempts" in tables else "NULL"
     adapter = " LEFT JOIN adapter_attempts p ON p.id=a.id" if "adapter_attempts" in tables else ""
-    rows = db.execute(f"SELECT a.reserved,a.actual,a.status,{at},{contract} FROM attempts a{adapter}").fetchall()
+    rows = db.execute(f"SELECT a.reserved,a.actual,a.status,{at},{contract} FROM attempts a{adapter} WHERE ? IS NULL OR a.role=?",
+                      (role, role)).fetchall()
     Ledger._usage([row[:3] for row in rows])
     policy = db.execute("SELECT timezone FROM calendar_policy WHERE id=1").fetchone() if "calendar_policy" in tables else None
     if policy is not None and policy[0] != zone:
@@ -71,7 +72,7 @@ def _rows(db: sqlite3.Connection, zone: str):
             for reserved, actual, status, at, contract in rows]
 
 
-def collect(db: sqlite3.Connection, config: Settings, now: datetime) -> tuple[Balance, ...]:
+def collect(db: sqlite3.Connection, config: Settings, now: datetime, role: str | None = None) -> tuple[Balance, ...]:
     if not enabled(config):
         return ()
     if now.utcoffset() is None:
@@ -80,7 +81,7 @@ def collect(db: sqlite3.Connection, config: Settings, now: datetime) -> tuple[Ba
     day = now.astimezone(zone).date()
     month = day.replace(day=1)
     following = (month.replace(day=28) + timedelta(days=4)).replace(day=1)
-    rows = _rows(db, config.timezone)
+    rows = _rows(db, config.timezone, role)
     result = []
     for scope, first, after, cap in (("day", day, day + timedelta(days=1), config.per_day),
                                    ("month", month, following, config.per_month)):
@@ -110,12 +111,19 @@ def collect(db: sqlite3.Connection, config: Settings, now: datetime) -> tuple[Ba
     return tuple(result)
 
 
-def admit(db: sqlite3.Connection, config: Settings, now: datetime, upper: Decimal) -> None:
+def admit(db: sqlite3.Connection, config: Settings, now: datetime, upper: Decimal, role: str = "main") -> None:
     for balance in collect(db, config, now):
         if balance.remaining is None:
             raise BudgetDenied("calendar_remaining_unknown")
         if upper > balance.remaining:
             raise BudgetDenied("calendar_" + balance.scope + "_limit")
+    if role == strong.ROLE:
+        chosen = strong.settings()
+        if chosen is None:
+            raise BudgetDenied("strong_not_chosen")
+        for balance in collect(db, config, now, role):
+            if costs.total((balance.charged, balance.held, upper)) > balance.limit * chosen.share:
+                raise BudgetDenied("strong_share")
     if enabled(config):
         # Persist in the same transaction as the first admitted reservation.
         db.execute("INSERT OR IGNORE INTO calendar_policy VALUES (1, ?)", (config.timezone,))

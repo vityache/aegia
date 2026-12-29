@@ -26,6 +26,7 @@ from .words import MASTER, PHRASE, SPOKEN
 
 logger = logging.getLogger("aegia")
 SHIPPED = Path(__file__).resolve().parents[1] / "locales"
+READY = frozenset(path.stem for path in SHIPPED.glob("*.yaml"))  # nothing to learn: read through and shipped
 SECONDS, WORKERS = 60, 4  # every request holds back part of the daily budget
 ROUNDS = 1200, 500, 200  # characters of Russian in one request
 CYRILLIC = {"ru", "uk", "be", "bg", "sr", "mk", "kk", "ky", "tg", "mn"}
@@ -109,7 +110,7 @@ def saved(lang):
 
 
 def missing(lang):
-    if lang in (MASTER, "en"):
+    if lang in READY:
         return {}
     have = saved(lang)
     return {key: text for key, text in originals().items() if key not in have}
@@ -253,7 +254,7 @@ def _typed_words(words):
 
 def make(lang, call=None):
     """Translate what is missing and keep what passed. Returns (strings ready, strings left English)."""
-    if lang in (MASTER, "en"):
+    if lang in READY:
         return len(originals()), 0
     with _work:
         wanted = missing(lang)
@@ -264,6 +265,10 @@ def make(lang, call=None):
             bad = _typed_words(words)
             if any(key in wanted for row in CONSENTS for key in row):
                 bad |= doubtful(call, lang, words)
+                # A refused card would stay English, and it is the one place that must be understood. One more try.
+                if again := {key: wanted[key] for key in bad if key in wanted}:
+                    words.update(_all(call, lang, again))
+                    bad = _typed_words(words) | doubtful(call, lang, words)
             words = {key: text for key, text in words.items() if key not in bad}
             _save(lang, words)
         total = len(originals())
@@ -300,6 +305,8 @@ def offer(register_locale, lang):
 
 def offer_all(register_locale):
     for path in sorted(folder().glob("*.json")) if folder().is_dir() else ():
+        if path.stem in READY:
+            continue  # learned by an older version
         try:
             offer(register_locale, path.stem)
         except Exception as exc:

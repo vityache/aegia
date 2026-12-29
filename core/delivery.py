@@ -618,7 +618,7 @@ class Delivery:
         if refusal := self.ask(access, key, say("language_question", language=title, price=price, hermes=hermes), "language"):
             return refusal
         _ready, english = language.make(lang)
-        if not (lang in (language.MASTER, "en") or language.offer(self.register_locale, lang)) or not language.switch(lang):
+        if not (lang in language.READY or language.offer(self.register_locale, lang)) or not language.switch(lang):
             return {"status": "failed", "message": "Перевод не получился, язык остался прежним. Скажи об этом прямо."}
         return {"status": "switched", "language": title, "left_in_english": english,
                 "message": "Язык сменён с этого сообщения, описания команд в меню Telegram, если он подключён, обновятся после перезапуска. "

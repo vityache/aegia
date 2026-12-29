@@ -550,6 +550,8 @@ async def model_completion(request):
                    messages=body.get("messages", []), chosen=[call["function"]["name"] for call in calls])
         if delay := choice.get("delay"):
             await asyncio.sleep(delay)
+        if status := choice.get("status"):
+            return web.json_response({"error": {"message": "The stand refuses", "code": status}}, status=status)
     if os.environ.get("AEGIA_STAND_PRICED"):
         routing = body.get("provider", {})
         assert routing["only"] == ["stand/region"] and routing["allow_fallbacks"] is False

@@ -63,7 +63,7 @@ def test_every_finding_is_shown():
     result = tool_gate.pre_tool_call(tool_name="terminal", args={
         "command": "rm -rf /tmp/tree && git push --force origin main",
     })
-    assert "рекурсивное удаление" in result["message"]
+    assert "удаление вместе со всем, что внутри" in result["message"]
     assert "принудительная отправка" in result["message"]
     assert "П21" in result["message"]
 

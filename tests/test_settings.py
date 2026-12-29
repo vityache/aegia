@@ -20,7 +20,7 @@ import yaml
 import test_install as first
 from test_install import MODEL, OWNER, TOKEN, choice, until
 
-from aegia_plugin.core import desktop, limits
+from aegia_plugin.core import desktop, limits, strong
 from aegia_plugin.core.channels import CHAT
 from aegia_plugin.install import bring, home as homes, page, services, settings, versions, words
 
@@ -340,6 +340,81 @@ def test_the_owner_changes_the_ceiling_the_place_and_back(aegia, monkeypatch):
     asyncio.run(run())
 
 
+STRONG = "openai/gpt-6.3-astra"
+
+
+@pytest.mark.parametrize("lang", ["ru", "en", "es"])
+def test_the_owner_picks_a_strong_model_and_helpers_and_sees_prices(aegia, monkeypatch, lang):
+    async def run():
+        async with opened(aegia, monkeypatch) as (here, telegram, call, do):
+            homes.change_model(choice(per_day=Decimal("40")), aegia.place)
+            await asyncio.to_thread(here.look_at_home)
+            seen = (await call("/state"))[1]["settings"]
+            assert (seen["extras"]["strong"], seen["extras"]["share"]) == ("", "0.5") and set(seen["extras"]["helpers"].values()) == {""}
+            assert {row["id"]: row["cost"] > 0 for row in (await call("/models", {"private": True}))[1]["models"]} == {MODEL: True, STRONG: True}
+            assert {"page_helper_" + name for name in seen["extras"]["helpers"]} <= set(words.page(lang))
+
+            def wish(**extras):
+                return {"access": "openrouter", "model": MODEL, "per_day": "40", "extras": {"strong": "", "share": "0.5", "helpers": {}, **extras}}
+
+            async def refused(**extras):
+                status, answer = await call(f"/task/brain?lang={lang}", wish(**extras))
+                assert status == 400 and not aegia.calls
+                return answer["trouble"]
+            say = words.speaker(lang)
+            assert await refused(strong=MODEL) == say("trouble_strong_same")
+            assert await refused(strong="nobody/none") == say("trouble_extra_refused", model="nobody/none")
+            assert await refused(helpers={"pictures": MODEL}) == say("trouble_extra_blind", model=MODEL)
+            assert await refused(share="9") == await refused(strong=None) == say("trouble_model_first")
+
+            assert (await do("brain", wish(strong=STRONG, share="0.75", helpers={"titles": STRONG, "guard": STRONG, "nonsense": STRONG})))[0] == 200
+            now, seen = homes.read_config(aegia.home), (await call("/state"))[1]["settings"]
+            assert aegia.calls == ["stop", "start 0.1.0"] and seen["told"] == "brain"
+            assert strong.settings(now) == strong.Strong(STRONG, Decimal("0.75")) and strong.TOOLSET in now["platform_toolsets"][CHAT]
+            assert {name for name, slot in now["auxiliary"].items() if isinstance(slot, dict) and slot["model"] == STRONG} == {"title_generation", "aegia_reviewer", "approval"}
+            assert yaml.safe_load((aegia.home / "reviewer.yaml").read_text())["reviewer"]["model"] == STRONG
+            assert {name for name, model in seen["extras"]["helpers"].items() if model} == {"titles", "guard"}
+
+            # Another ceiling keeps them; one too small for them is refused and says which model it is about.
+            assert (await do("brain", {"access": "openrouter", "model": MODEL, "per_day": "50"}))[0] == 200
+            assert strong.settings(homes.read_config(aegia.home)).model == STRONG
+            assert homes.helpers(homes.read_config(aegia.home))["titles"] == STRONG
+            floor = (await here.terms(STRONG, True))["floor"]
+            status, answer = await do("brain", {"access": "openrouter", "model": MODEL, "per_day": f"{floor}"})
+            assert status == 400 and STRONG in answer["trouble"]
+
+            assert (await do("brain", wish(helpers={"titles": "", "guard": ""})))[0] == 200
+            now = homes.read_config(aegia.home)
+            assert strong.settings(now) is None and strong.TOOLSET not in now["platform_toolsets"][CHAT] and set(homes.helpers(now).values()) == {""}
+    asyncio.run(run())
+
+
+def test_the_strong_model_leaves_with_its_service_and_with_paid_models(aegia):
+    def chosen():
+        homes.change_model(choice(), aegia.place)
+        homes.change_extras(aegia.place, STRONG, Decimal("0.5"), {"titles": STRONG})
+        return homes.read_config(aegia.home)
+
+    assert strong.settings(chosen())
+    for wish, keep in ((choice(access="chatgpt"), True), (choice(per_day=page.NOTHING), False), (choice(model=STRONG), True)):
+        chosen()
+        homes.change_model(wish, aegia.place, keep)
+        now = homes.read_config(aegia.home)
+        assert strong.settings(now) is None and strong.TOOLSET not in now["platform_toolsets"][CHAT]
+        assert now["auxiliary"]["title_generation"]["model"] == wish.model
+
+
+def test_a_helper_the_owner_sent_elsewhere_is_left_alone(aegia):
+    now = homes.read_config(aegia.home)
+    now["auxiliary"]["curator"] = {"provider": "ollama", "model": "own", "base_url": "http://127.0.0.1:11434/v1"}
+    homes.private(aegia.home / "config.yaml", homes._yaml(now))
+    homes.private(aegia.home / "limits.yaml", 'limits: {"enabled": true, "per_day": "4", "on_limit": "stop", "models": ["%s"]}\n' % MODEL)
+    homes.change_extras(aegia.place, "", strong.HALF, {"learning": STRONG})
+    now = homes.read_config(aegia.home)
+    assert now["auxiliary"]["curator"]["model"] == "own" and now["auxiliary"]["background_review"]["model"] == STRONG
+    assert limits.settings(aegia.home / "limits.yaml").models == (MODEL, STRONG)
+
+
 def test_settings_she_does_not_start_with_are_taken_back(aegia, monkeypatch):
     async def run():
         async with opened(aegia, monkeypatch) as (here, telegram, call, do):
@@ -449,6 +524,8 @@ def test_every_word_of_the_settings_exists():
     wanted = {"page_told_" + name for name in tasks} | {f"page_step_{name}" for name in re.findall(r'"(\w+)": \w+_?\b', source) if "page_step_" + name in table}
     wanted |= {f"page_step_{name}" for name in ("download", "build", "switch", "stop", "files", "home", "services", "hello")}
     wanted |= {"trouble_" + name for name in re.findall(r'Trouble\("(\w+)"\)', source)} | {"trouble_update_net", "trouble_update_space"}
+    wanted |= {"trouble_" + name for name in re.findall(r'Trouble\("(\w+)", ', source)}
+    wanted |= {"page_helper_" + name for name in (*homes.HELPERS, "others")}
     for name in re.findall(r'\["(\w+)", \{', script) + ["back_forgets", "back"]:
         wanted |= {f"page_{name}_sure", f"page_{name}_how"}
     assert not wanted - set(table)

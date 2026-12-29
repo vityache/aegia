@@ -297,7 +297,7 @@ def render(lines: tuple[Line, ...]) -> str:
     out = [tr("API и модель | Роль | Вызовы | Списано поставщиком | Оценка по каталогу | Не оценено")]
     for line in lines:
         role = {"aegia_reviewer": "рецензор", "background_review": "фоновая рецензия",
-                "curator": "куратор", "picture": "картинки", "фоновый вызов": "фоновый вызов (роль неизвестна)"}.get(
+                "curator": "куратор", "picture": "картинки", "strong": "сильная модель", "фоновый вызов": "фоновый вызов (роль неизвестна)"}.get(
                     line.task, line.task or ("фоновый вызов (роль неизвестна)" if line.kind == "auxiliary"
                                              else "основная модель"))
         api = f"{line.provider or tr('поставщик не указан')} / {line.model or tr('модель не указана')}"

@@ -18,46 +18,49 @@
 #define LONG_ROOM 4096
 enum { SAY_STEP = WM_APP + 1, SAY_PART, SAY_PAGE, SAY_STOP, SAY_DONE, SAY_READY };
 enum { WORKING, PAGE, STOPPED, OVER };
-enum { BUTTON = 100 };
+enum { BUTTON = 100, REASON };
 
 typedef struct {
-    const wchar_t *window, *title, *step[3], *wait, *page_title, *page, *open, *stop_title, *go_on, *leave;
+    const wchar_t *window, *title, *step[3], *wait, *page_title, *page, *open, *stop_title, *go_on, *leave, *reason;
     const wchar_t *space, *net, *build, *old;
 } Words;
 
 static const Words RU = {
     L"Установка Эгиды", L"Готовлю Эгиду",
-    {L"Распаковываю Эгиду", L"Скачиваю Гермес, на котором она работает", L"Собираю. Обычно это несколько минут"},
+    {L"Готовлю файлы", L"Скачиваю нужные части", L"Собираю. Обычно это несколько минут"},
     L"Когда всё будет готово, в браузере откроется страница настройки.",
     L"Продолжайте в браузере", L"Страница настройки открыта в браузере. Это окно можно свернуть, оно закроется само.",
     L"Открыть страницу ещё раз", L"Установка остановилась", L"Продолжить", L"Прервать установку? Потом её можно продолжить с этого места.",
+    L"Что случилось",
     L"На диске нужно около 4 ГБ свободного места. Освободите место и нажмите «Продолжить».",
     L"Не получилось скачать. Проверьте интернет и нажмите «Продолжить»: начинать заново не придётся.",
-    L"Что-то пошло не так. Нажмите «Продолжить». Если не поможет, причина записана в файле setup.log в папке .aegia.",
+    L"Что-то пошло не так. Нажмите «Продолжить». Если не поможет, нажмите «Что случилось» и покажите открывшийся текст тому, кто разбирается в компьютерах.",
     L"Эгиде нужна Windows 10 (версия 1803) или новее."};
 static const Words ES = {
     L"Instalación de Aegia", L"Preparando Aegia",
-    {L"Desempaquetando Aegia", L"Descargando Hermes, la base de Aegia", L"Montándolo todo. Suele tardar unos minutos"},
+    {L"Preparando los archivos", L"Descargando lo necesario", L"Montándolo todo. Suele tardar unos minutos"},
     L"Cuando todo esté listo, se abrirá la página de configuración en el navegador.",
     L"Siga en el navegador", L"La página de configuración está abierta en el navegador. Puede minimizar esta ventana; se cerrará sola.",
     L"Abrir la página otra vez", L"La instalación se detuvo", L"Continuar", L"¿Interrumpir la instalación? Podrá continuarla desde este punto.",
+    L"Qué ha pasado",
     L"Se necesitan unos 4 GB libres en el disco. Libere espacio y pulse «Continuar».",
     L"No se pudo descargar. Compruebe Internet y pulse «Continuar»: no habrá que empezar de nuevo.",
-    L"Algo salió mal. Pulse «Continuar». Si no ayuda, el motivo está en el archivo setup.log de la carpeta .aegia.",
+    L"Algo salió mal. Pulse «Continuar». Si no ayuda, pulse «Qué ha pasado» y enseñe el texto a alguien que entienda de ordenadores.",
     L"Aegia necesita Windows 10 (versión 1803) o posterior."};
 static const Words EN = {
     L"Aegia setup", L"Getting Aegia ready",
-    {L"Unpacking Aegia", L"Downloading Hermes, which she runs on", L"Putting it together, usually a few minutes"},
+    {L"Preparing the files", L"Downloading what she needs", L"Putting it together, usually a few minutes"},
     L"When everything is ready, the setup page will open in your browser.",
     L"Go on in your browser", L"The setup page is open in your browser. You can minimize this window; it will close by itself.",
     L"Open the page again", L"Setup stopped", L"Continue", L"Stop the setup? You can go on from this point later.",
+    L"What happened",
     L"About 4 GB of free disk space is needed. Free some space and press Continue.",
     L"The download did not work. Check the internet and press Continue: you will not have to start over.",
-    L"Something went wrong. Press Continue. If that does not help, the reason is in the file setup.log in the .aegia folder.",
+    L"Something went wrong. Press Continue. If that does not help, press What happened and show the text to someone who knows computers.",
     L"Aegia needs Windows 10 (version 1803) or later."};
 
 static const Words *say;
-static HWND window, title, steps[3], bar, note, button;
+static HWND window, title, steps[3], bar, note, button, reason;
 static HFONT large, normal, strong;
 static HBRUSH paper;
 static int now = WORKING, step_now;
@@ -229,6 +232,21 @@ static void put_away_child(void) {
     }
 }
 
+/* The record of what went wrong, in Notepad: nobody has to look for a hidden folder. */
+static int find_record(wchar_t *path) {
+    swprintf(path, ROOM, L"%ls\\setup.log", home);
+    if (GetFileAttributesW(path) != INVALID_FILE_ATTRIBUTES) return 1;
+    swprintf(path, ROOM, L"%ls\\setup-window.log", home);
+    return GetFileAttributesW(path) != INVALID_FILE_ATTRIBUTES;
+}
+
+static void show_record(void) {
+    wchar_t path[ROOM], quoted[ROOM + 2];
+    if (!find_record(path)) return;
+    swprintf(quoted, ROOM + 2, L"\"%ls\"", path);
+    ShellExecuteW(window, L"open", L"notepad.exe", quoted, NULL, SW_SHOWNORMAL);
+}
+
 /* Aegia is here already: the same double click opens the chat. */
 static void open_chat(void) {
     wchar_t program[ROOM];
@@ -259,9 +277,11 @@ static void lay_out(void) {
     MoveWindow(bar, left, scaled(192), wide, scaled(8), TRUE);
     MoveWindow(note, left, scaled(216), wide, scaled(72), TRUE);
     MoveWindow(button, left, scaled(296), scaled(260), scaled(40), TRUE);
+    MoveWindow(reason, left + scaled(272), scaled(296), scaled(176), scaled(40), TRUE);
     set_font(title, large);
     set_font(note, normal);
     set_font(button, strong);
+    set_font(reason, normal);
     for (int index = 0; index < 3; index++) set_font(steps[index], index + 1 == step_now ? strong : normal);
 }
 
@@ -283,12 +303,14 @@ static void show_step(int number) {
 }
 
 static void show_state(int state, const wchar_t *head, const wchar_t *text, const wchar_t *action) {
+    wchar_t path[ROOM];
     now = state;
     SetWindowTextW(title, head);
     SetWindowTextW(note, text);
     ShowWindow(bar, state == WORKING ? SW_SHOW : SW_HIDE);
     if (action) SetWindowTextW(button, action);
     ShowWindow(button, action ? SW_SHOW : SW_HIDE);
+    ShowWindow(reason, state == STOPPED && action && find_record(path) ? SW_SHOW : SW_HIDE);
     if (action) SetFocus(button);
 }
 
@@ -309,6 +331,8 @@ static LRESULT CALLBACK handle(HWND hwnd, UINT message, WPARAM wide, LPARAM lng)
         SendMessageW(bar, PBM_SETBKCOLOR, 0, RGB(255, 246, 230));
         note = control(L"STATIC", WS_VISIBLE | SS_NOPREFIX, 0);
         button = control(L"BUTTON", WS_TABSTOP | BS_DEFPUSHBUTTON, BUTTON);
+        reason = control(L"BUTTON", WS_TABSTOP, REASON);
+        SetWindowTextW(reason, say->reason);
         lay_out();
         show_state(WORKING, say->title, say->wait, NULL);
         show_step(1);
@@ -325,6 +349,10 @@ static LRESULT CALLBACK handle(HWND hwnd, UINT message, WPARAM wide, LPARAM lng)
         SetTextColor((HDC)wide, (HWND)lng == note ? RGB(77, 74, 69) : RGB(27, 29, 33));
         return (LRESULT)paper;
     case WM_COMMAND:
+        if (LOWORD(wide) == REASON) {
+            show_record();
+            return 0;
+        }
         if (LOWORD(wide) != BUTTON && LOWORD(wide) != IDOK) break;
         if (now == PAGE) ShellExecuteW(hwnd, L"open", page_address, NULL, NULL, SW_SHOWNORMAL);
         else if (now == STOPPED) {

@@ -4,6 +4,7 @@ It is a program of its own and not a part of the gateway: it stops and starts he
 """
 
 import asyncio
+from decimal import Decimal
 import json
 import logging
 import os
@@ -14,7 +15,7 @@ import time
 
 from aiohttp import ClientError, ClientSession, ClientTimeout
 
-from ..core import direct_plans, limits
+from ..core import direct_plans, limits, strong
 from ..core.channels import CHAT
 from . import bring, home as homes, keeper, page, services, versions, words
 from .page import Trouble
@@ -23,6 +24,7 @@ log = logging.getLogger(__name__)
 PAGE = "settings-page.json"
 IDLE = 150  # a page in a hidden tab asks once a minute
 LATEST = "latest.json"
+SHARES = ("0.25", "0.5", "0.75", "1")  # of the ceiling, for the strong model
 
 
 def site():
@@ -68,6 +70,14 @@ class Settings(page.Setup):
             "access": homes._pilot(config).get("plan", "openrouter"), "model": config["model"]["default"],
             "per_day": f"{ceiling.per_day.normalize():f}" if ceiling.enabled and ceiling.per_day else "", "private": ceiling.zdr}
         self.now["free"] = self.now["per_day"] == f"{page.NOTHING:f}"
+        paid, chosen = self.now["access"] == "openrouter" and self.now["per_day"] and not self.now["free"], None
+        try:
+            chosen = strong.settings(config) if paid else None
+        except strong.StrongError:
+            log.warning("The strong model in config.yaml cannot be read")
+        share = f"{(chosen.share if chosen else strong.HALF).normalize():f}"
+        self.now["extras"] = {"strong": chosen.model if chosen else "", "share": share, "shares": sorted({*SHARES, share}, key=Decimal),
+                              "helpers": {**dict.fromkeys((*homes.HELPERS, "others"), ""), **(homes.helpers(config) if paid else {})}}
 
     async def look(self):
         """How she is, asked of herself and not too often."""
@@ -119,7 +129,44 @@ class Settings(page.Setup):
 
     async def _works_brain(self, wish):
         choice = homes.Choice(**await self._brain(wish))
-        return self._changing(lambda: homes.change_model(choice, self.place))
+        extras = await self._extras(wish, choice)
+
+        def change():
+            homes.change_model(choice, self.place, keep=extras is not None)
+            if extras:
+                homes.change_extras(self.place, *extras)
+        return self._changing(change)
+
+    async def _fit(self, wanted, per_day, zdr):
+        """Each of these models is sold today and has room under its part of the ceiling."""
+        for model, share in wanted:
+            try:
+                terms = await self.terms(model, zdr)
+            except Trouble as exc:
+                raise Trouble("extra_refused", model=model) if exc.key == "model_refused" else exc from None
+            if terms["floor"] > per_day * share:
+                raise Trouble("extra_low", model=model, floor=f"{(terms['floor'] / share).quantize(Decimal('0.01'), 'ROUND_UP'):f}")
+
+    async def _extras(self, wish, choice):
+        """The strong model and the helpers, as the owner has just picked them or as they were. A second model needs sums."""
+        now, said = self.now["extras"], wish.get("extras")
+        if choice.access != "openrouter" or choice.per_day == page.NOTHING:
+            return None
+        if said is None:
+            said = {**now, "strong": now["strong"] if now["strong"] != choice.model else ""}
+        model, share, picked = (said.get(name) for name in ("strong", "share", "helpers")) if isinstance(said, dict) else (None, None, None)
+        if not isinstance(model, str) or share not in now["shares"] or not isinstance(picked, dict):
+            raise Trouble("model_first")
+        if model == choice.model:
+            raise Trouble("strong_same")
+        picked = {group: name for group, name in picked.items() if group in now["helpers"] and isinstance(name, str)}
+        if name := picked.get("pictures"):
+            rows = (await self.models(choice.zdr))["models"]
+            if not any(row["id"] == name and row["sees"] for row in rows):
+                raise Trouble("extra_blind", model=name)
+        share = Decimal(share)
+        await self._fit([*([(model, share)] if model else ()), *((name, 1) for name in dict.fromkeys(picked.values()) if name)], choice.per_day, choice.zdr)
+        return model, share, picked
 
     async def _works_telegram(self, wish):
         if self.owner is None:
@@ -149,7 +196,7 @@ class Settings(page.Setup):
 
     def _changing(self, change):
         """Her settings are changed while she rests. If she does not start with the new ones, the old ones come back."""
-        files = ("config.yaml", ".env", "limits.yaml", "reviewer.yaml", ".secrets/openrouter.key", "auth.json")
+        files = ("config.yaml", ".env", "limits.yaml", "reviewer.yaml", ".secrets/openrouter.key", "auth.json", "cron/jobs.json")
         before = {}
 
         def put_back():

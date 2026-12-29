@@ -8,6 +8,8 @@ import base64
 from decimal import Decimal, InvalidOperation
 import hashlib
 import hmac
+import importlib.resources
+import importlib.util
 import io
 import json
 import logging
@@ -18,6 +20,7 @@ import time
 import traceback
 from types import SimpleNamespace
 from urllib.parse import urlencode
+import zoneinfo
 from zoneinfo import ZoneInfo
 
 from aiohttp import ClientError, ClientSession, ClientTimeout, web
@@ -253,7 +256,7 @@ class Setup:
             raise direct_plans.Refused("unreachable") from None
         if not admitted:
             raise Trouble("grok_refused")
-        return names
+        return names, []
 
     async def use_plan_key(self, service, key):
         """A key is kept only after the service has answered to it."""
@@ -266,11 +269,11 @@ class Setup:
 
     async def _offer(self, service, asked):
         try:
-            names = await asked
+            names, more = await asked
         except direct_plans.Refused as exc:
-            raise Trouble({"key": "plan_key_refused", "no_plan": "plan_missing"}.get(exc.args[0], "plan_unreachable"),
+            raise Trouble({"key": "plan_key_refused", "no_plan": "plan_missing" if PLANS[service].fixed else "balance_empty"}.get(exc.args[0], "plan_unreachable"),
                           service=PLANS[service].name) from None
-        self.offered[service] = [{"id": name, "name": direct_plans.shown(name), "about": ""} for name in names]
+        self.offered[service] = [{"id": name, "name": direct_plans.shown(name), "about": "", "more": name in more} for name in (*names, *more)]
 
     async def offers(self, service):
         if service == "chatgpt":
@@ -278,9 +281,10 @@ class Setup:
         if service in self.devices and not self.devices[service].signed_in:
             raise Trouble("device_failed", service=self.devices[service].name)
         if service not in self.offered:
-            if service not in ("grok", "minimax"):
+            if service in direct_plans.KEYS and service not in self.keys:
                 raise Trouble("plan_key_shape", service=PLANS[service].name)
-            await self._offer(service, self._grok() if service == "grok" else direct_plans.minimax())
+            await self._offer(service, direct_plans.with_key(service, self.keys[service], self.direct or None) if service in self.keys
+                              else self._grok() if service == "grok" else direct_plans.minimax())
         return self.offered[service]
 
     async def _public(self, address):
@@ -379,7 +383,8 @@ class Setup:
             try:
                 rates = (await catalog.route(row["id"])).rates if zdr or access == "nous" else _listed(row["pricing"])
                 rows.append({"id": row["id"], "name": str(row.get("name") or row["id"]), "cost": errand(rates),
-                             "score": scores.get(row["id"], _score(row)), "leaving": bool(row.get("expiration_date"))})
+                             "score": scores.get(row["id"], _score(row)), "leaving": bool(row.get("expiration_date")),
+                             "sees": "image" in ((row.get("architecture") or {}).get("input_modalities") or ())})
             except (openrouter_route.Refused, InvalidOperation, LookupError, TypeError, AttributeError):
                 continue
         rows.sort(key=lambda row: (row["cost"], row["id"]))
@@ -429,8 +434,11 @@ class Setup:
         if not isinstance(model, str):
             raise Trouble("model_first")
         if access not in homes.PRICED:
-            if model not in [row["id"] for row in await self.offers(access)]:
+            row = next((row for row in await self.offers(access) if row["id"] == model), None)
+            if row is None:
                 raise Trouble("model_first")
+            if row.get("more") and not await direct_plans.answers(access, self.keys[access], model, self.direct or None):
+                raise Trouble("model_silent", model=model)
         else:
             terms = await self.terms(model, zdr, access)
             amount = NOTHING if terms["cost"] == 0 else self._sum(wish.get("per_day"), terms["floor"])
@@ -488,10 +496,12 @@ class Setup:
 
     async def _do_hello(self, choice, source, kinds):
         say = words.speaker(choice.language)
-        text = say("hello") + "\n\n" + (say("hello_plan", service=PLANS[choice.access].name) if choice.access in PLANS
+        text = say("hello") + "\n\n" + (say("hello_plan" if PLANS[choice.access].fixed else "hello_balance", service=PLANS[choice.access].name) if choice.access in PLANS
                                        else say("hello_free", service=SELLERS[choice.access]) if choice.per_day == NOTHING
                                        else say("hello_paid", amount=f"{choice.per_day.normalize():f}"))
-        if self.brought.get("jobs"):
+        if choice.access in PLANS and PLANS[choice.access].talk_only:
+            text += "\n\n" + say("hello_talk_only", service=PLANS[choice.access].name)
+        elif self.brought.get("jobs"):
             text += "\n\n" + say("hello_jobs", count=self.brought["jobs"])
         if choice.chat:
             from ..chat.journal import Journal
@@ -537,13 +547,25 @@ class Setup:
             "plan_trouble": told(self.trouble.get("plan")), "chat": self.chat, "telegram": self.telegram_on,
             "devices": {name: {"signed": item.signed_in and item.code is None, "code": item.code,  # a new one is waited for
                                "trouble": told(item.trouble and Trouble("device_" + item.trouble, service=item.name))}
-                        for name, item in self.devices.items()}, "keys": sorted(self.keys), "nous_empty": self.nous_empty,
+                        for name, item in self.devices.items()}, "keys": sorted(self.keys), "talk_only": [name for name, plan in PLANS.items() if plan.talk_only], "nous_empty": self.nous_empty,
             "steps": self.steps, "done": self.done, "failed": told(self.failed), "brought": self.brought,
             "missed": [[kind, name] for kind, name, _ in self.missed], "lingers": self.lingers,
             "sources": [{"name": item.name, "memory": len(item.memory), "manners": bool(item.manners),
                          "skills": sorted(item.skills), "jobs": [move.title(job) for job in item.jobs],
                          "staying": [[kind, name, say("stays_" + reason)] for kind, name, reason in item.staying]}
                         for item in self.sources]}
+
+
+def country(zone):
+    """Where a time zone is, by the table that comes with the zones. Only a first guess for the owner to correct."""
+    tables = [Path(folder, "zone.tab") for folder in zoneinfo.TZPATH]
+    if importlib.util.find_spec("tzdata"):  # Windows has no table of its own
+        tables.append(importlib.resources.files("tzdata") / "zoneinfo" / "zone.tab")
+    for table in tables:
+        if table.is_file():
+            rows = (line.split("\t") for line in table.read_text(encoding="utf-8").splitlines() if not line.startswith("#"))
+            return next((row[0] for row in rows if row[2:3] == [zone]), None)
+    return None
 
 
 def _seller(wish):
@@ -616,7 +638,7 @@ def build_app(setup):
     async def said(request):
         lang = request.query.get("lang") or words.preferred(request.headers.get("Accept-Language"))
         return answer({"lang": lang, "written": words.written(), "languages": words.languages(), "words": words.page(lang),
-                       "errand": list(ERRAND)})
+                       "errand": list(ERRAND), "country": country(request.query.get("zone"))})
 
     async def state(request):
         await setup.look()
@@ -709,8 +731,8 @@ def build_app(setup):
                     web.post("/bot/forget", forget),
                     web.post("/key", key), web.get("/openrouter", leave), web.get("/openrouter/{path}", back),
                     web.get("/chatgpt", plan_leave), web.get(chatgpt.CALLBACK, plan_back), web.get("/chatgpt/models", plan_models),
-                    web.get("/device/{service}", device), web.get("/{service:grok|minimax|mistral|zai}/models", offered),
-                    web.post("/key/{service:mistral|zai}", plan_key),
+                    web.get("/device/{service}", device), web.get("/{service:" + "|".join(("grok", "minimax", *direct_plans.KEYS)) + "}/models", offered),
+                    web.post("/key/{service:" + "|".join(direct_plans.KEYS) + "}", plan_key),
                     web.get("/chat", chat), web.post("/models", models), web.post("/model", model), 
                     web.post(r"/task/{name:\w+}", task) if setup.installed else web.post("/finish", finish)])
     return app

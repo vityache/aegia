@@ -30,7 +30,7 @@ def test_register_uses_only_declared_surfaces(plugin):
 
 def test_status_command_parses_and_reports(plugin, capsys):
     ctx = RecordingContext({"register_cli_command", "register_hook", "register_command", "register_approval_transport", "register_middleware",
-                            "register_auxiliary_task", "register_system_prompt_section", "register_locale", "register_locale_dir",
+                            "register_auxiliary_task", "register_delegation_provider", "register_system_prompt_section", "register_locale", "register_locale_dir",
                             "post_message", "register_tool", "register_skill", "register_platform", "process_role", "on_unload"})
     plugin.register(ctx)
     _, args, kwargs = next(c for c in ctx.calls if c[0] == "register_cli_command")

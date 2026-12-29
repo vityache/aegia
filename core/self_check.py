@@ -41,7 +41,7 @@ HOSTS = ("github.com", "wikipedia.org", "one.one.one.one")
 STATE = "self-check.json"
 
 WHAT = {
-    "guard": "проверка опасных шагов", "settings": "файл настроек {name}", "model": "модель", "pictures": "рисование картинок",
+    "guard": "проверка опасных шагов", "settings": "файл настроек {name}", "model": "модель", "strong": "сильная модель", "pictures": "рисование картинок",
     "reviewer": "второй проверяющий", "voice": "распознавание голоса", "sight": "просмотр картинок на компьютере",
     "print": "чтение надписей на картинках", "service": "сервис {name}", "library": "библиотека Python {name}",
     "program": "программа {name}", "installer": "установка программ и библиотек", "executor": "исполнитель {name}",
@@ -51,6 +51,7 @@ TROUBLES = {
     "guard": ("Я не узнаю опасный шаг.", "Пока не поручайте мне удаление, отправку и установку, обновите или переустановите Эгиду."),
     "settings": ("Я не могу его прочитать, поэтому часть шагов буду останавливать.", "Исправьте его или верните прежний."),
     "model": ("Я не смогу отвечать и выполнять поручения.", "Проверьте ключ и баланс у сервиса модели или выберите другую модель командой /model."),
+    "strong": ("Тяжёлые задачи пока делает обычная модель.", "Обычно это проходит само, иначе выберите другую сильную модель."),
     "door": ("Не отвечает служба Эгиды на этом компьютере, через которую я обращаюсь к модели.", "Перезагрузите компьютер, служба запустится сама."),
     "pictures": ("Сервис сейчас не предлагает нарисовать картинку на ваших условиях.", "Обычно это проходит само."),
     "reviewer": ("Он не отвечает, поэтому я чаще спрашиваю вас на карточках.", "Обычно это проходит само."),
@@ -161,7 +162,8 @@ def _model(_deep):
         if status == 200:
             pictures = [Look("pictures", trouble="" if body["pictures"] else "pictures")] if (
                 "pictures" in body and _pilot().get("cloud_pictures") is True) else []
-            return [Look("model"), *pictures]
+            helper = [Look("strong", trouble="" if body["strong"] else "strong")] if "strong" in body else []
+            return [Look("model"), *helper, *pictures]
         if status != 503:
             return []  # not our door
         return [Look("model", trouble="model", detail=str(_json(door + "/health")[1].get("refusal") or ""))]

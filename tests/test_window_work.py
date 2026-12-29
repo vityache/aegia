@@ -173,6 +173,75 @@ def test_a_button_alone_is_pressed_even_under_a_locked_screen(work, monkeypatch)
     assert chat.done == [("click", "background")] and "Чат 1" in chat.cards[0].replace("чат", "Чат")
 
 
+@pytest.fixture
+def codex(work, monkeypatch, tmp_path):
+    """Codex Desktop under a locked screen, with its own list of dialogs."""
+    import sqlite3
+
+    chat = Chat(work, monkeypatch)
+    chat.document = "ChatGPT"
+    chat.sent = ["Сверка склада готова, расхождений в ней ровно три", "Продолжать ли исправление, решаете вы сами"]
+    monkeypatch.setattr(work, "locked", lambda: True)
+    monkeypatch.setenv("CODEX_HOME", str(tmp_path))
+    (tmp_path / "sqlite").mkdir()
+    with sqlite3.connect(tmp_path / "sqlite/codex.db") as store:
+        store.execute("CREATE TABLE local_thread_catalog (display_title, thread_id, missing_candidate)")
+        store.executemany("INSERT INTO local_thread_catalog VALUES (?, ?, 0)", [
+            ("Отчёт", "6b3a00bc-0de0-4a00-8b00-a0b0c0d0e0f1"), ("Чат 1", "6b3a00bc-0de0-4a00-8b00-a0b0c0d0e0f2"),
+            ("Двойник", "6b3a00bc-0de0-4a00-8b00-a0b0c0d0e0f3"), ("Двойник", "6b3a00bc-0de0-4a00-8b00-a0b0c0d0e0f4")])
+    monkeypatch.setattr(work.codex_link, "program", lambda _window: Path("/usr/lib/chatgpt/ChatGPT"))
+    chat.links = []
+
+    def put(_window, number, text):
+        chat.links.append(number)
+        chat.written = chat.takes(text)
+        return True
+
+    monkeypatch.setattr(work.codex_link, "put", put)
+    return chat
+
+
+@pytest.mark.parametrize("text", ["Поясни, что внедрили", "Was ist neu?\nUnd warum?", "你好，继续"])
+def test_codex_takes_words_under_a_locked_screen_without_a_key(work, codex, text):
+    codex.document = "Отчёт - ChatGPT"
+    result = act(work, field=FIELD, text=text, send=True)
+    assert result["status"] == "done" and codex.sent[-1] == text and codex.links == ["6b3a00bc-0de0-4a00-8b00-a0b0c0d0e0f1"]
+    assert codex.done == [("click", "background")]  # the button and nothing else
+    assert "Отчёт" in codex.cards[0] and text in codex.cards[0]
+
+
+def test_under_a_lock_nothing_goes_to_an_unknown_or_another_dialog(work, codex, monkeypatch):
+    for title in ("ChatGPT", "Двойник", "Чего нет"):
+        codex.document = title
+        assert act(work, field=FIELD, text="Продолжай", send=True)["message"] == work.SAY["locked"]
+    assert not codex.cards and not codex.links
+    codex.document = "Отчёт"
+
+    def elsewhere(_window, _number, text):
+        codex.sent, codex.written = ["Совсем другой разговор, о погоде на завтра"], text
+        return True
+
+    monkeypatch.setattr(work.codex_link, "put", elsewhere)
+    assert act(work, field=FIELD, text="Продолжай", send=True)["message"] == work.SAY["moved"]
+    assert not codex.done
+
+
+def test_a_link_codex_did_not_take_sends_nothing(work, codex, monkeypatch):
+    codex.document, codex.takes = "Отчёт", lambda _text: ""
+    assert act(work, field=FIELD, text="Продолжай", send=True)["message"] == work.SAY["not_typed"]
+    monkeypatch.setattr(work.codex_link, "put", lambda *_args: False)
+    assert act(work, field=FIELD, text="Продолжай", send=True)["status"] == "failed"
+    assert not codex.done
+
+
+def test_the_open_dialog_is_the_title_shown_twice(work, codex):
+    tree = '- [0] document web "ChatGPT"\n  - [1] push button "Отчёт"\n    - static = "Отчёт"\n  - [2] push button "Чат 1"\n  - heading\n    - static = "Чат 1"'
+    seen = work.Look({"tree_markdown": tree, "elements": [
+        {"element_index": n, "role": role, "label": label} for n, (role, label) in enumerate(
+            [("document web", "ChatGPT"), ("push button", "Отчёт"), ("push button", "Чат 1")])]})
+    assert work.codex_link.opened(CHAT, seen) == ("Чат 1", "6b3a00bc-0de0-4a00-8b00-a0b0c0d0e0f2")
+
+
 def test_the_driver_still_has_what_is_used(plugin):
     from tools.computer_use.cua_backend import CuaDriverBackend
 

@@ -88,6 +88,7 @@ def _denial(ledger, error):
         "calendar_month_limit": "Остатка месячного бюджета недостаточно.",
         "calendar_remaining_unknown": "В бюджете есть неопределённые списания.",
         "remaining_unknown": "В бюджете есть неопределённые списания.",
+        "strong_share": "Доля сильной модели в вашем потолке израсходована.",
     }
     reason = messages.get(error.args[0] if error.args else None, "Эгида не смогла подтвердить допуск.")
     try:
