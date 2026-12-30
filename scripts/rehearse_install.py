@@ -144,7 +144,8 @@ class Talk:
             return [row for row in (await answer.json())["messages"] if not row["mine"]]
 
     async def answers(self):
-        return sum(ANSWER in row["text"] for row in await self.heard())
+        # The stand's model also words the step on a card, so its answer is what begins with these words.
+        return sum(row["text"].lstrip().startswith(ANSWER) for row in await self.heard())
 
     async def send(self, path, **body):
         async with self.browser.post(self.here + path, headers={**self.named, "Origin": f"http://{self.named['Host']}"}, **body) as answer:
