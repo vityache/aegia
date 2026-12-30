@@ -1,5 +1,8 @@
 """Policy regressions ported from the fork; all writes use temporary homes."""
+import pytest
+
 from aegia_plugin.core.reviewer import gate, paths as identity_guard
+
 
 def test_a_secret_being_written_is_caught():
     findings = gate.findings_for_tool("write_file", {"path": "~/.aegia/.env", "content": "K=1"})
@@ -114,3 +117,28 @@ def test_a_command_writing_into_a_watched_file_carries_the_same_rule(monkeypatch
         "echo x >> notes.md",
     ):
         assert gate.identity_findings_for_command(command) == (), command
+
+
+@pytest.mark.parametrize("extra", [{}, {"mode": "replace"}, {"mode": None}, {"path": "", "old_string": ""}])
+def test_a_patch_body_is_read_as_hermes_reads_it_whatever_mode_says(tmp_path, monkeypatch, extra):
+    """Hermes no longer asks the model for ``mode``: a call with only a patch body is a V4A patch."""
+    from aegia_plugin.core import tool_gate
+    monkeypatch.setattr("pathlib.Path.home", classmethod(lambda cls: tmp_path))
+    repo = tmp_path / "repo"
+    (repo / ".git").mkdir(parents=True)
+
+    def rules(*lines):
+        body = "\n".join(["*** Begin Patch", *lines, "*** End Patch"])
+        return {finding.rule for finding in tool_gate.findings_for("patch", {**extra, "patch": body})}
+
+    assert "запись в файл секретов" in rules(f"*** Add File: {tmp_path}/.ssh/config", "+x")
+    assert "удаление файла патчем" in rules(f"*** Delete File: {tmp_path}/notes.md")
+    assert "приватный путь в публичный файл" in rules(f"*** Add File: {repo}/code.py", f"+BASE = '{tmp_path}/secret'")
+
+
+def test_a_patch_body_edits_a_scheduled_script_without_mode(tmp_path):
+    from aegia_plugin.core.reviewer import schedule
+    (tmp_path / "night.sh").write_text("echo start\n")
+    body = f"*** Begin Patch\n*** Update File: {tmp_path}/night.sh\n@@\n echo start\n+echo more\n*** End Patch"
+    assert str(tmp_path / "night.sh") in schedule.changes("patch", {"patch": body}, "")[0]
+    assert schedule.changes("patch", {"patch": body}, "") == schedule.changes("patch", {"mode": "patch", "patch": body}, "")

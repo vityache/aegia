@@ -172,6 +172,10 @@ def test_the_three_buttons_are_told_apart(monkeypatch):
         result = owner_button.confirm(SimpleNamespace(adapter=adapter, loop=loop), "s", "1", "?", "Раз", "Нет", "Всегда")
         assert (result if expected is not False else bool(result)) == expected, answer
         assert adapter.choices == ["Раз", "Всегда", "Нет"]
+    for given, choices in ((("", "Покажи"), ["Раз", "Покажи", "Нет"]), (("Всегда", "Покажи"), ["Раз", "Всегда", "Покажи", "Нет"]), (("", "Раз"), ["Раз", "Нет"])):
+        monkeypatch.setattr(clarify_gateway, "wait_for_response", lambda *_a, choices=choices: choices[-2])
+        result = owner_button.confirm(SimpleNamespace(adapter=adapter, loop=loop), "s", "1", "?", "Раз", "Нет", *given)
+        assert adapter.choices == choices and result == (owner_button.SHOW if "Покажи" in choices else True)
     loop.call_soon_threadsafe(loop.stop)
 
 

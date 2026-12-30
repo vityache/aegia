@@ -175,18 +175,18 @@ class Decisions:
         elif reviewed:
             reasons.append(tr("второй проверяющий возражений не нашёл"))
         record(self.stop(access, key, tool_name, args, "\n".join(f"— {reason.rstrip('.')}." for reason in reasons),
-                         list(dict.fromkeys(principles)), rule, folder), tool_name, args, ids)
+                         list(dict.fromkeys(principles)), rule, folder, runtime.inside(tool_name, args, ids)), tool_name, args, ids)
 
-    def ask(self, access, key, text, yes, no, always=""):
+    def ask(self, access, key, text, yes, no, always="", show=""):
         from approval.human_wait import human_wait_window
 
         with human_wait_window():
-            return owner_button.confirm(access.ingress, self.tools.session(), key[0], text, yes, no, *([always] if always else []))
+            return owner_button.confirm(access.ingress, self.tools.session(), key[0], text, yes, no, *([always, show] if show else [always] if always else []))
 
     def say(self, name, **values):
         return self.tools.say(name, **values)["reply"]
 
-    def stop(self, access, key, tool_name, args, reasons, principles, rule=None, folder=""):
+    def stop(self, access, key, tool_name, args, reasons, principles, rule=None, folder="", inside=""):
         from agent.redact import redact_sensitive_text
 
         from .tool_gate import in_words
@@ -194,16 +194,23 @@ class Decisions:
         step = step_text(tool_name, args)
         if step is None:
             return TOO_LONG
-        if tool_name == "terminal" and (plain := plain_step.deletion(args.get("command"), folder)):
-            step = redact_sensitive_text(plain, force=True) + "\n\n" + tr("Точная команда:") + "\n" + step
         with access.asking:
             # One "no" covers the whole request: a reworded command gets no second card.
             if access.completed.get("stop"):
                 return access.completed["stop"]
+            command = tool_name == "terminal"  # anything else has nothing to do with a terminal
+            plain = plain_step.deletion(args.get("command"), folder) if command else ""
+            if not plain and (plain := plain_step.explained(step, reasons, inside)):
+                plain += "\n\n" + tr("Это объяснение написала модель.")
+            show = self.say("stop_show" if command else "stop_details") if plain else ""
+            if plain:
+                plain += "\n\n" + self.say("stop_show_hint" if command else "stop_details_hint", button=show)
+            buttons = self.say("stop_yes"), self.say("stop_no"), self.say("stop_always") if remembered.offered(rule) else ""
             answer = self.ask(access, key, self.say(
-                "stop_question", reason=reasons, step=step,
-                principles="\n".join("— " + in_words(line) for line in principles) or tr("нет")), self.say("stop_yes"), self.say("stop_no"),
-                self.say("stop_always") if remembered.offered(rule) else "")
+                "stop_question", reason=reasons, step=redact_sensitive_text(plain, force=True) if plain else step,
+                principles="\n".join("— " + in_words(line) for line in principles) or tr("нет")), *buttons, show)
+            if answer == owner_button.SHOW:  # looking is neither a consent nor a refusal
+                answer = self.ask(access, key, self.say("stop_command" if command else "stop_exact", step=step), *buttons)
             logger.info("Aegia: решение владельца по остановке %s: %s", tool_name, answer)
             forever = answer == owner_button.ALWAYS
             if answer is not None:

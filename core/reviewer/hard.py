@@ -66,6 +66,10 @@ _SEP = r"""["']?(?:\s*,\s*|\s+)["']?"""
 _FLAGS = r"(?:" + _SEP + r"-[\w=.-]+)*"
 
 
+_SYSTEMCTL_LOOKS = (r"(?:status|show|cat|help|list-(?:units|unit-files|timers|sockets|jobs|dependencies)|is-(?:active|enabled|failed|system-running)"
+                    r"|get-default)(?![\w-])")
+
+
 # Ordered by how much the rule costs to be wrong about, worst first: the
 # first match is the one reported, and a decision that both deletes a tree
 # and publishes secrets should be answered about the deletion.
@@ -289,7 +293,10 @@ RULES: tuple[Rule, ...] = (
     ),
     Rule(
         name="системные настройки и службы",
-        pattern=_c(r"\bsystemctl\b|\bsystemd\b|/etc/systemd|\bcrontab\s+-r\b|\bufw\s+disable\b"
+        # The word alone is not a change: ``systemctl status`` and a log of
+        # ``systemd-resolved`` only read (29.12.2026, five cards in a day).
+        pattern=_c(r"\bsystemctl\b(?!" + _FLAGS + _SEP + _SYSTEMCTL_LOOKS + r")|\bsystemd-run\b"
+                   r"|(?:/etc|/lib|/run|\.config|\.local/share)/systemd\b|\bcrontab\s+-r\b|\bufw\s+disable\b"
                    r"|\blaunchctl\s+(?!list|print)|\bcsrutil\s+disable|\bspctl\s+--\w+-disable"
                    r"|\bschtasks\b[^\n;|&]*/(?:create|change|delete)\b|\breg(?:\.exe)?\s+(?:add|delete|import)\b|\bnetsh\s+advfirewall\s+set"
                    r"|\bsc(?:\.exe)?\s+(?:create|delete|config|stop)\b|\b(?:New|Set|Stop|Remove)-Service\b|\b(?:Set|Add)-MpPreference\b"

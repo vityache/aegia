@@ -207,16 +207,27 @@ def _owner_word() -> hard.Finding:
                     "правка списка шагов, о которых владелец разрешил не спрашивать. Его меняет только сам владелец кнопкой")
 
 
+def is_patch_body(args: Mapping[str, Any]) -> bool:
+    """Whether a ``patch`` call carries a V4A body, decided by Hermes itself.
+
+    Hermes reads the kind of edit from the arguments and no longer tells the
+    model about ``mode``, so a rule that trusts ``mode`` misses real patches.
+    """
+    try:
+        from tools.builtin.files.v4a import patch_shape
+        shape = patch_shape(args)
+    except ImportError:
+        shape = None
+    # No shape: an older Hermes goes by mode, a newer one refuses the call and writes nothing.
+    return shape.value == "patch" if shape else args.get("mode", "replace") == "patch"
+
+
 def _content(name: str, args: Mapping[str, Any]) -> str:
     """Select the same written text as Hermes, ignoring unused arguments."""
     if name == "write_file":
         key = "content"
-    elif args.get("mode", "replace") == "patch":
-        key = "patch"
-    elif args.get("mode", "replace") == "replace":
-        key = "new_string"
     else:
-        return ""
+        key = "patch" if is_patch_body(args) else "new_string"
     value = args.get(key)
     if not isinstance(value, str):
         return ""
@@ -321,7 +332,7 @@ def findings_for_tool(name: str, args: Mapping[str, Any]) -> tuple[hard.Finding,
     targets = list(_values(args, _PATH_KEYS, strip=False))
     body = _content(name, args)
     patch = args.get("patch")
-    if name == "patch" and args.get("mode") == "patch" and isinstance(patch, str):
+    if name == "patch" and is_patch_body(args) and isinstance(patch, str):
         targets.extend(raw.strip() for raw in _PATCH_PATH.findall(patch))
         targets.extend(raw.strip() for pair in _PATCH_MOVE.findall(patch) for raw in pair)
         if re.search(r"^\*\*\*\s*Delete\s+File:", patch, re.MULTILINE):

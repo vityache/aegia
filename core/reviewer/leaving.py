@@ -22,7 +22,7 @@ import threading
 from dataclasses import dataclass, field
 
 from ..profile import home
-from . import credentials, python_commands, scripts, windows
+from . import credentials, looking, python_commands, scripts, windows
 from .credentials import SECRET
 from .hard import Finding, check as hard_check
 
@@ -248,7 +248,7 @@ def _rules(line):
         return []
     if not re.search(r"\s-\w*c\s", line):  # a hint such as "run pip install x" is not an installation
         line = re.sub(r"\"[^\"]* [^\"]*\"|'[^']* [^']*'", '""', line)
-    return [finding for finding in hard_check(line) if finding.rule in _IN_FILES]
+    return [finding for finding in hard_check(looking.changing(line)) if finding.rule in _IN_FILES]
 
 
 def check_code(code: str) -> tuple[Finding, ...]:
@@ -344,13 +344,13 @@ def _reaches_the_end(stages):
 
 
 def _argv(argv, folder, text, depth, used=False):
-    argv = list(argv)
+    argv, listed = list(argv), False
     while argv:
         name = os.path.basename(argv[0])
         if argv[0] in _KEYWORDS or re.match(r"^\w+=", argv[0]) or argv[0] == "$":
             argv.pop(0)
         elif name in _WRAPPERS:
-            valued = _WRAPPERS[name]
+            valued, listed = _WRAPPERS[name], listed or name == "xargs"
             argv.pop(0)
             while argv and (argv[0].startswith("-") or (name == "timeout" and re.match(r"^[\d.]+[smhd]?$", argv[0]))):
                 if argv.pop(0) in valued and argv:
@@ -360,6 +360,8 @@ def _argv(argv, folder, text, depth, used=False):
     if not argv:
         return []
     name, rest = os.path.basename(argv[0]).lower().removesuffix(".exe"), argv[1:]
+    if listed and name in ("rm", "unlink", "srm"):
+        rest = [*rest, "/"]  # the names come from the program before it, so nobody can say they are throwaway
     if state := getattr(_now, "look", None):
         _changes(state, name, argv, folder)
     if " " in argv[0]:  # eval "git push"

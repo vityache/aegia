@@ -6,7 +6,7 @@
 
 Aegia trabaja en su ordenador. Escríbale con palabras corrientes, en el navegador o en Telegram: sumar facturas, quitar repetidos de una lista de clientes, recordarle algo. Antes de borrar, enviar o pagar, le enseña ese paso y espera su respuesta.
 
-<img src="docs/images/card-es.webp" width="560" alt="La tarjeta antes de borrar una carpeta: qué quiere hacer Aegia, por qué se ha detenido y dos botones">
+<img src="docs/images/card-es.webp" width="560" alt="La tarjeta antes de borrar una carpeta: qué quiere hacer Aegia, por qué se ha detenido y los botones de respuesta">
 
 Está hecha como complemento de [Hermes Agent](https://github.com/NousResearch/hermes-agent), de Nous Research, sin modificar Hermes. Aegia es un proyecto aparte, ajeno a Nous Research.
 
@@ -24,7 +24,7 @@ Aegia es gratis. Solo se paga al servicio del modelo: una suscripción como Chat
 
 ## Qué añade a Hermes
 
-- **Una tarjeta antes de un paso que no tiene vuelta atrás.** Muestra la acción exacta, el motivo y los botones. Su permiso vale para una vez. Si no responde, es un no.
+- **Una tarjeta antes de un paso que no tiene vuelta atrás.** Dice con palabras sencillas qué va a pasar y por qué se ha detenido; un botón abre el comando exacto. Su permiso vale para una vez. Si no responde, es un no.
 - **Una segunda comprobación.** Una petición aparte al modelo compara con lo que usted pidió cada paso que ejecuta o cambia algo.
 - **Un límite de gasto** para OpenRouter y Nous Portal. Una petición sin dinero disponible no se envía.
 - **Oficios.** «Conviértete en agente inmobiliaria en Lisboa»: se informa y le enseña qué hará por su cuenta, qué solo con permiso y qué no ha encontrado.

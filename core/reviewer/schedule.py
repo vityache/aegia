@@ -15,7 +15,7 @@ import re
 from pathlib import Path
 
 from ..profile import home
-from . import leaving, python_commands, scripts
+from . import gate, leaving, python_commands, scripts
 from .hard import Finding
 
 BLIND = Finding("правка скрипта из расписания", ("П1", "П24"),
@@ -103,7 +103,7 @@ def changes(tool_name, args, folder):
         return found, text if _CODE_WRITES.search(text) else ""
     if tool_name == "write_file":
         return _one(args, folder, lambda _text: args.get("content"))
-    if tool_name == "patch" and args.get("mode", "replace") == "patch":
+    if tool_name == "patch" and gate.is_patch_body(args):
         return _sections(args.get("patch"), folder), ""
     if tool_name == "patch":
         return _one(args, folder, lambda text: _swap(text, args.get("old_string"), args.get("new_string"), args.get("replace_all")))

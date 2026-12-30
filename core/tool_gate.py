@@ -17,7 +17,7 @@ from pathlib import Path
 from typing import Any
 
 from ..safety import fail_closed
-from .reviewer import credentials, gate, hard, leaving, python_commands, schedule, scripts
+from .reviewer import credentials, gate, hard, leaving, looking, python_commands, schedule, scripts
 from . import approvals, connections, constitution, decisions
 from .words import tr
 
@@ -139,9 +139,10 @@ def findings_for(tool_name, args, folder="") -> tuple:
         text = args.get(COMMAND_KEYS[tool_name], "")
         if not isinstance(text, str):
             raise TypeError("Command or code must be text")
-        views = (text,) + (python_commands.literal_commands(text) if tool_name == "execute_code" else ())
+        code = tool_name == "execute_code"
+        views = (text,) + (python_commands.literal_commands(text) if code else ())
         findings = tuple(dict.fromkeys(
-            finding for view in views
+            finding for view in (looking.changing_code(view) if code and view is text else looking.changing(view) for view in views)
             for finding in hard.check(view) + gate.identity_findings_for_command(view)
         ))
         folder = folder or (args.get("workdir") if isinstance(args.get("workdir"), str) else "")

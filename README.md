@@ -6,7 +6,7 @@
 
 Aegia works on your computer. Write to her in plain words, in the browser or in Telegram: add up invoices, remove repeats from a customer list, remind you of something. Before she deletes, sends or pays, she shows you the step and waits for your answer.
 
-<img src="docs/images/card-en.webp" width="560" alt="The card before a folder is deleted: what Aegia wants to do, why she stopped, and two buttons">
+<img src="docs/images/card-en.webp" width="560" alt="The card before a folder is deleted: what Aegia wants to do, why she stopped, and the answer buttons">
 
 She is built as a plugin on top of [Hermes Agent](https://github.com/NousResearch/hermes-agent) by Nous Research. Hermes itself is not changed. Aegia is a separate project, not made by Nous Research.
 
@@ -24,7 +24,7 @@ Aegia is free. You pay only the service with the model: a plan such as ChatGPT P
 
 ## What she adds to Hermes
 
-- **A card before a step that cannot be undone.** It shows the exact action, the reason and the buttons. Your consent covers one time. No answer means no.
+- **A card before a step that cannot be undone.** It says in plain words what will happen and why she stopped; a button opens the exact command. Your consent covers one time. No answer means no.
 - **A second check.** A separate request to the model compares every step that runs or changes something with what you asked for.
 - **A spending limit** for OpenRouter and Nous Portal. A request with no money left for it is not sent.
 - **Roles.** “Become an estate agent in Lisbon”: she reads up, then shows what she will do herself, what only with permission, and what she could not find.

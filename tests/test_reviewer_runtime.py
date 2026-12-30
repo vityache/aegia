@@ -122,7 +122,7 @@ def test_unusable_verdict_stops_with_no_retry(hermes_gate, monkeypatch, answer):
     configure()
     calls = provider(monkeypatch, content=answer)
     prepare(plugins)
-    result = plugins.resolve_pre_tool_block("terminal", {"command": "git status"}, **IDS)
+    result = plugins.resolve_pre_tool_block("terminal", {"command": "python3 merge.py"}, **IDS)
     assert "не дал пригодного" in result and len(calls) == 1
 
 
@@ -139,7 +139,7 @@ def test_provider_error_stops_without_retry_or_error_text(hermes_gate, monkeypat
         raise RuntimeError("PRIVATE_PROVIDER_MARKER")
 
     monkeypatch.setattr(auxiliary_client, "call_llm", broken)
-    result = plugins.resolve_pre_tool_block("terminal", {"command": "git status"}, **IDS)
+    result = plugins.resolve_pre_tool_block("terminal", {"command": "python3 merge.py"}, **IDS)
     assert result and len(calls) == 1
     assert "PRIVATE_PROVIDER_MARKER" not in result + caplog.text
 

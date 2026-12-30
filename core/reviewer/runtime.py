@@ -26,7 +26,7 @@ from ...safety import fail_closed, fail_open
 from .. import approvals, connections, constitution, decisions, self_check, tool_gate, yaml_data
 from ..profile import home
 from ..words import tr
-from . import gate, leaving, model, schedule
+from . import gate, leaving, looking, model, schedule
 
 logger = logging.getLogger("aegia")
 MAX_CONTEXT = 12_000
@@ -189,7 +189,7 @@ def on_disk(tool_name, args) -> str:
     return ""
 
 
-def _inside(tool_name, args, ids) -> str:
+def inside(tool_name, args, ids) -> str:
     """What the command runs, as text: a file's name alone says nothing to the reviewer."""
     from agent.redact import redact_sensitive_text
 
@@ -315,7 +315,7 @@ def _ask(tool_name, args, ids, seconds, retries):
         return tr(TOO_BIG), ()
     principles = constitution.load()
     planned = schedule.note(schedule.check(tool_name, args, tool_gate.folder_of(args, ids))[2])
-    found = "\n".join(filter(None, (connections.note(tool_name) or on_disk(tool_name, args) or _inside(tool_name, args, ids), planned)))
+    found = "\n".join(filter(None, (connections.note(tool_name) or on_disk(tool_name, args) or inside(tool_name, args, ids), planned)))
     context = saved[2] + (f"\nПРОВЕРЕНО НА ДИСКЕ: {found}" if found else "")
     reviewer = client(settings(), seconds)
     verdict, _why = model.review(principles, decision, intent=saved[1], context=context, retries=retries, client=replace(
@@ -325,7 +325,8 @@ def _ask(tool_name, args, ids, seconds, retries):
     logger.info("Aegia: второй проверяющий %s: %s %s", tool_name, outcome, ",".join(verdict.principles) if verdict else "")
     self_check.saw("reviewer", verdict is not None)
     if verdict is None:
-        return tr(NO_ANSWER), ()
+        # Reading keys has been stopped before this; other reading loses nothing without a second opinion.
+        return None if tool_name == "terminal" and looking.only_looks(args.get("command")) else (tr(NO_ANSWER), ())
     if verdict.verdict == model.VERDICT_APPROVE:
         return None
     lines = [f"{ident}. {tool_gate.principle_text(principles.get(ident))}" for ident in verdict.principles]
