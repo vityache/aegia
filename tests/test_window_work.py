@@ -294,6 +294,28 @@ def test_a_note_on_windows_keeps_its_lines_and_quotes(work):
     assert seen.text().splitlines() == ['Say "no"', "Second", 'A "word" [x]', "end"]
 
 
+def test_a_page_that_comes_late_on_windows_is_waited_for_once(work, monkeypatch):
+    chat, asked = Chat(work, monkeypatch), []
+    monkeypatch.setattr(work, "_seen", set())
+    frame = EDGE.partition("      - [2]")[0]
+
+    def answer(*_args):
+        asked.append(1)
+        return {"structuredContent": on_windows(frame if len(asked) < 3 else EDGE, **{"Address and search bar": {"value": "D:/page.html"}})}
+
+    monkeypatch.setattr(chat, "_call_capture_tool", answer)
+    assert "Bills" in work.look(chat, CHAT).text() and len(asked) == 3
+    # A window without a page is waited for once, not at every look.
+    asked.clear()
+    note = on_windows(frame, **{"Address and search bar": {"value": "D:/page.html"}})
+    monkeypatch.setattr(chat, "_call_capture_tool", lambda *_args: asked.append(1) or {"structuredContent": note})
+    other = {**CHAT, "window_id": 71}
+    work.look(chat, other)
+    first = len(asked)
+    work.look(chat, other)
+    assert first == 4 and len(asked) == 5
+
+
 def test_no_password_is_typed_on_windows(work, monkeypatch):
     chat = Chat(work, monkeypatch)
     monkeypatch.setattr(chat, "_call_capture_tool", lambda *_args: {"structuredContent": on_windows(EDGE)})

@@ -220,8 +220,12 @@ def desk():
         driver.stop()
 
 
+_seen = set()  # windows read before
+
+
 def look(driver, window) -> Look:
     """A program that nobody has read before needs a moment to publish its words."""
+    known = (window["pid"], window["window_id"])
     for _ in range(4):
         answer = driver._call_capture_tool("get_window_state", {
             "pid": window["pid"], "window_id": window["window_id"], "include_screenshot": False,
@@ -230,9 +234,11 @@ def look(driver, window) -> Look:
         if answer.get("isError") or not isinstance(state, dict):
             raise observation.Unavailable("window state")
         seen = Look(state)
-        if words(seen.nodes):
+        # A browser on Windows gives its frame at once and the page itself only some time after the first look.
+        if words(seen.nodes) and (not seen.windows or seen.document or known in _seen):
             break
         time.sleep(1)
+    _seen.add(known)
     return seen
 
 
