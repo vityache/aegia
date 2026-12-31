@@ -242,6 +242,65 @@ def test_the_open_dialog_is_the_title_shown_twice(work, codex):
     assert work.codex_link.opened(CHAT, seen) == ("Чат 1", "6b3a00bc-0de0-4a00-8b00-a0b0c0d0e0f2")
 
 
+# What the driver answered about real windows of Windows Server on 31.12.2026, shortened.
+EDGE = """- Window "Probe page - Edge"
+  - Pane "Probe page - Edge"
+    - [0] Button "Close" [id=view_7 actions=[invoke]]
+    - [1] Edit "Address and search bar" [value="D:/page.html" id=view_1017 actions=[expand,set_value,text]]
+      - [2] Document "Probe page" [value="file:///D:/page.html" id=RootWebArea actions=[set_value,text,scroll]]
+        - Text "Bills"
+        - [3] Text "Pay " [actions=[text]]
+        - [4] Text "twelve" [actions=[text]]
+        - [5] Text " euros to " [actions=[text]]
+        - [6] Hyperlink "the shop" [value="file:///D:/x" actions=[invoke,set_value]]
+        - [7] Text " today" [actions=[text]]
+          - ListItem "One"
+          - ListItem "Two"
+        - [8] Edit "Empty" [help="Type here" actions=[set_value,text]]
+        - [9] Edit "Secret" [password actions=[set_value,text]]
+        - [10] Edit "Long" [value="one
+two" actions=[set_value,text]]
+        - [11] Group "Chat" [actions=[text]]
+          - [12] Text "half " [actions=[text]]
+          - [13] Text "written" [actions=[text]]
+        - [14] Button "Pay later" [actions=[invoke]]"""
+
+
+def on_windows(tree, **more):
+    """The numbered rows as the driver gives them beside the outline."""
+    import re
+
+    rows = []
+    for index, role, label in re.findall(r'\[(\d+)\] (\w+) "([^"]*)"', tree):
+        line = next(line for line in tree.split("\n") if f"[{index}] " in line)
+        rows.append({"element_index": int(index), "element_token": f"s:{index}", "role": role, "label": label, "enabled": True,
+                     "actions": line.rpartition("actions=[")[2].rstrip("]").split(","), "in_web_content": int(index) > 2,
+                     "is_password": " [password " in line, **({"automation_id": "RootWebArea"} if "RootWebArea" in line else {}), **more.get(label, {})})
+    return {"tree_markdown": tree, "elements": rows}
+
+
+def test_a_window_of_windows_is_read(work):
+    seen = work.Look(on_windows(EDGE, Long={"value": "one\r\ntwo"}, Secret={"value": "abc"}))
+    assert seen.text().splitlines() == ["Bills", "Pay twelve euros to the shop today", "One", "Two", "one", "two", "half written"]
+    assert seen.document == "Probe page"
+    fields = {row["label"]: seen.inside(row) for row in seen.fields()}
+    assert fields == {"Address and search bar": "", "Empty": "", "Secret": "", "Long": "one\ntwo", "Chat": "half written"}
+    assert [row["label"] for row in seen.buttons()] == ["Close", "Pay later"]
+
+
+def test_a_note_on_windows_keeps_its_lines_and_quotes(work):
+    tree = '- Window "note.txt - Notepad"\n  - [0] Edit "Text Editor" [value="Say "no"\nSecond" id=15 actions=[set_value,scroll]]\n  - Text "A "word" [x]" [id=3]\n  - Text "end"'
+    seen = work.Look(on_windows(tree, **{"Text Editor": {"value": 'Say "no"\r\nSecond'}}))
+    assert seen.text().splitlines() == ['Say "no"', "Second", 'A "word" [x]', "end"]
+
+
+def test_no_password_is_typed_on_windows(work, monkeypatch):
+    chat = Chat(work, monkeypatch)
+    monkeypatch.setattr(chat, "_call_capture_tool", lambda *_args: {"structuredContent": on_windows(EDGE)})
+    assert act(work, field="Secret", text="hunter2")["message"] == work.SAY["password"]
+    assert not chat.cards and not chat.done
+
+
 def test_the_driver_still_has_what_is_used(plugin):
     from tools.computer_use.cua_backend import CuaDriverBackend
 

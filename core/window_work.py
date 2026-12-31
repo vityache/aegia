@@ -25,9 +25,12 @@ TOOL = "aegia_window"
 PAGE, TEXT_LIMIT, NAMES = 9000, 1500, 60
 FIELDS = {"entry", "text", "password text", "spin button", "axtextfield", "axtextarea", "axsecuretextfield", "edit", "document"}
 # A command typed into a terminal would pass by everything that looks at commands.
-TERMINALS = re.compile(r"terminal|konsole|xterm|kitty|alacritty|wezterm|tilix|ghostty|ptyxis|iterm|powershell|cmd\.exe|^kgx$|терминал", re.I)
+TERMINALS = re.compile(r"terminal|konsole|xterm|kitty|alacritty|wezterm|tilix|ghostty|ptyxis|iterm|powershell|cmd\.exe|^conhost|^openconsole|^kgx$|терминал", re.I)
 HOLE = "\ufffc"
 ROW = re.compile(r'^( *)- (?:\[(\d+)\] )?([^\W\d][\w /-]*?)(?=$| "| = "| \[| \()')
+# On Windows names of roles are written with a capital, and the words stand in the label of a row.
+WINDOWS = re.compile(r"- (?:\[\d+\] )?(?!AX)[A-Z]")
+LABELLED = {"text", "hyperlink", "listitem", "dataitem", "treeitem"}
 INLINE = {"link", "static", "label", "emphasis", "strong", "code", "mark", "subscript", "superscript"}
 SCHEMA = {"name": TOOL, "description": (
     "Открытое на компьютере окно любой программы: прочитать, что в нём написано, и по просьбе владельца вписать туда текст или нажать кнопку. "
@@ -92,6 +95,39 @@ def parse(tree: str) -> list[Node]:
     return nodes
 
 
+def parse_windows(tree: str, elements: dict) -> list[Node]:
+    """The same outline as Windows gives it, turned into rows where only the words of the window have a text."""
+    heads = list(re.finditer(r'^( *)- (?:\[(\d+)\] )?([A-Z]\w*)(?=$| "| \[)', tree, re.M))
+    rows = []
+    for at, head in enumerate(heads):
+        rest = tree[head.end():heads[at + 1].start() if at + 1 < len(heads) else len(tree)].rstrip("\n")
+        end = rest.rfind('" [') if rest.endswith("]") else rest.rfind('"')
+        index = int(head[2]) if head[2] else None
+        rows.append((len(head[1]), index, head[3].casefold(), rest[2:end] if rest.startswith(' "') and end > 1 else "", elements.get(index, {})))
+    nodes = []
+    for at, (depth, index, role, label, element) in enumerate(rows):
+        text = None
+        if role in LABELLED:
+            under = []
+            for row in rows[at + 1:]:
+                if row[0] <= depth:
+                    break
+                under.append(row[2])
+            # A list is left out of the outline, so its items may seem to stand under the words before them.
+            text = None if role != "text" and LABELLED & set(under) else str(element.get("label") or label)
+        elif role in {"edit", "document"} and element.get("automation_id") != "RootWebArea" and not element.get("is_password"):
+            text = str(element.get("value") or "").replace("\r\n", "\n") or None
+        # Parts of one sentence keep the space between them; anything else begins its own line.
+        last = nodes[-1].text if nodes else None
+        joined = text and last and role in {"text", "hyperlink"} and nodes[-1].role == "static" and (last[-1].isspace() or text[0].isspace())
+        if text and not joined:
+            nodes.append(Node(depth, None, "line", None))
+        elif text:
+            depth = min(depth, nodes[-1].depth)
+        nodes.append(Node(depth, index, "static" if text and role in {"text", "hyperlink"} else role, text))
+    return nodes
+
+
 def words(nodes) -> str:
     lines, line = [], ""
     for at, node in enumerate(nodes):
@@ -115,9 +151,12 @@ class Look:
 
     def __init__(self, state: dict):
         self.elements = {row["element_index"]: row for row in state.get("elements") or () if type(row.get("element_index")) is int}
-        self.nodes = parse(state.get("tree_markdown") or "")
+        tree = state.get("tree_markdown") or ""
+        self.windows = bool(WINDOWS.match(tree))
+        self.nodes = parse_windows(tree, self.elements) if self.windows else parse(tree)
         self.partial = bool(state.get("truncated"))
-        documents = [plain(row.get("label")) for row in self.elements.values() if row.get("role") == "document web"]
+        documents = [plain(row.get("label")) for row in self.elements.values()
+                     if row.get("role") == "document web" or row.get("automation_id") == "RootWebArea"]
         self.document = next(filter(None, reversed(documents)), "")[:180]
 
     def text(self) -> str:
@@ -127,7 +166,14 @@ class Look:
     def role(self, row) -> str:
         return str(row.get("role", "")).casefold()
 
+    def secret(self, row) -> bool:
+        return row.get("is_password") is True or self.role(row) in {"password text", "axsecuretextfield"}
+
     def fields(self) -> list[dict]:
+        if self.windows:  # the box of a chat is a group there, and "text" is only words
+            return [row for row in self.elements.values() if row.get("enabled") is not False and row.get("automation_id") != "RootWebArea"
+                    and (self.role(row) in {"edit", "document"}
+                         or self.role(row) == "group" and row.get("in_web_content") and row.get("actions") == ["text"] and row.get("label"))]
         return [row for row in self.elements.values() if self.role(row) in FIELDS and row.get("enabled") is not False]
 
     def buttons(self) -> list[dict]:
@@ -136,6 +182,8 @@ class Look:
 
     def inside(self, row) -> str:
         """What is written in a field now."""
+        if self.windows and self.role(row) != "group":
+            return "" if self.secret(row) else str(row.get("value") or "").replace("\r\n", "\n").strip()
         at = next((n for n, node in enumerate(self.nodes) if node.index == row["element_index"]), None)
         if at is None:
             return plain(row.get("value"))
@@ -272,7 +320,7 @@ def target(driver, app, project, field, text, button):
         place = named(fields or seen.fields(), field)
         if place is None:
             raise Refused("which_field", "clarify", fields=[plain(row.get("label"))[:200] for row in seen.fields()][-20:])
-        if {"password text", "axsecuretextfield"} & {seen.role(place)}:
+        if seen.secret(place):
             raise Refused("password", "refused")
         if there := (seen.inside(place) or written(window, place)).strip():
             raise Refused("busy", text_there=clean(there)[:300])

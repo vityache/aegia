@@ -121,16 +121,49 @@ def out_of_place():
     assert not [path for path in left if path.exists()], left
 
 
+PAGE = ("<title>Aegia probe</title><h1>Bills</h1><p>Pay <b>twelve</b> euros</p><input aria-label='Your answer'>"
+        "<input type=password aria-label='Secret'><button onclick=\"document.querySelector('p').textContent="
+        "'Got '+document.querySelector('input').value\">Send it</button>")
+EDGE = Path(r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe")
+WORK = """
+from aegia_plugin.core import desktop, window_work as work
+desktop.find_driver()
+with work.desk() as driver:
+    print([(row.get("app_name"), row.get("title")) for row in driver.list_windows()][:12])
+if %r:
+    seen = work.read("Aegia probe", None)
+    print(seen["status"], repr(seen.get("text")), seen.get("fields"), seen.get("buttons"))
+    with work.desk() as driver:
+        window, look, _, _ = work.target(driver, "Aegia probe", None, "Your answer", "Tuesday, twelve", None)
+        try:
+            work.target(driver, "Aegia probe", None, "Secret", "hunter2", None)
+            raise SystemExit("a password was let through")
+        except work.Refused as exc:
+            assert exc.result["message"] == work.SAY["password"], exc.result
+    done = work.carry_out("Aegia probe", None, "Your answer", "Tuesday, twelve", False, "Send it", (window["pid"], window["window_id"], look.document))
+    print(done)
+    assert "Pay twelve euros" in seen["text"] and "Got Tuesday, twelve" in done["text"]
+"""
+
+
 def windows(home):
-    """What the program for windows can do here. Only told, not demanded: a Mac wants its owner's permission first."""
-    look = ("from aegia_plugin.core import desktop, window_work; desktop.find_driver()\n"
-            "with window_work.desk() as driver:\n"
-            "    rows = driver.list_windows(); print([(row.get('app_name'), row.get('title')) for row in rows][:12])\n"
-            "    for row in rows[:6]: print(row.get('app_name'), len(window_work.look(driver, row).text()), 'letters read')")
+    """The program for windows at work. A Mac wants its owner's permission first, so there it is only told what happened."""
+    browser = None
+    if WINDOWS:
+        page, profile = home.parent / "aegia-probe.html", home.parent / "aegia-probe-profile"
+        page.write_text(PAGE, encoding="utf-8")
+        browser = subprocess.Popen([EDGE, "--no-first-run", f"--user-data-dir={profile}", "--new-window", page.as_uri()])
+        time.sleep(12)
     try:
-        return rehearsal.in_home(home, "\n" + look)
+        return rehearsal.in_home(home, "\n" + WORK % WINDOWS)
     except (subprocess.CalledProcessError, subprocess.TimeoutExpired) as exc:
-        return f"{type(exc).__name__} {str(exc.stdout or '')[-600:]} {str(exc.stderr or '')[-1500:]}"
+        told = f"{type(exc).__name__} {str(exc.stdout or '')[-2500:]} {str(exc.stderr or '')[-2500:]}"
+        if WINDOWS:
+            raise SystemExit(told) from None
+        return told
+    finally:
+        if browser:
+            subprocess.run(["taskkill", "/F", "/T", "/PID", str(browser.pid)], check=False, capture_output=True)
 
 
 def main():
