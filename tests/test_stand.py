@@ -187,7 +187,7 @@ def test_local_budget_adapter_blocks_before_the_provider(tmp_path, interruption)
         try:
             wait_for_provider()
             adapter, adapter_port = stand.start_budget_adapter(home, port, env, log, 10)
-            with pytest.raises(openai.BadRequestError, match="верхняя граница"):
+            with pytest.raises(openai.BadRequestError, match="не отправлен"):
                 invoke(adapter_port, "unknown quote", model="unpriced-model")
             assert requests() == []
             if interruption == "parallel_crash":

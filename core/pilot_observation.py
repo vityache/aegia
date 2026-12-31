@@ -189,6 +189,10 @@ def window(app: str, screenshot: bool, project: str | None = None) -> dict | tup
         raise Unavailable("desktop")
     from tools.computer_use.cua_backend import CuaDriverBackend
 
+    from . import desktop
+
+    desktop.find_screen()
+
     def matches_project(title: str) -> bool:
         return not project or bool(re.search(rf"(?<!\w){re.escape(project)}(?!\w)", title, re.I))
 

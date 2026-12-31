@@ -245,3 +245,60 @@ def test_a_busy_free_model_is_explained_and_hermes_still_knows_why(said, words):
     assert words in error["message"] and error["metadata"]["raw"] == said and error["code"] == 429
     assert reason(told) == reason(plain)
     assert budget_adapter._busy(b"<html>") == b"<html>"
+
+
+def picture(width, height):
+    import base64
+    from io import BytesIO
+
+    from PIL import Image
+
+    out = BytesIO()
+    Image.effect_noise((width, height), 90).save(out, format="PNG")
+    return "data:image/png;base64," + base64.b64encode(out.getvalue()).decode()
+
+
+SEEING = {"architecture": {"input_modalities": ["text", "image"]}}
+
+
+def shown(url, model=MODEL, **row):
+    parts = [{"type": "text", "text": "What is here?"}, {"type": "image_url", "image_url": {"url": url}}]
+    return {**ask(model=model), "messages": [{"role": "user", "content": parts}]}
+
+
+def test_a_picture_is_priced_by_its_size_and_not_by_its_bytes():
+    route = select(MODEL, [endpoint()], None, row=SEEING)
+    words = route.prepare(ask())[1]
+    large = picture(1200, 900)
+    outbound, upper = route.prepare(shown(large))
+    assert outbound["messages"][0]["content"][1]["image_url"]["url"] == large
+    held = (upper - words) * 1_000_000 / route.tiers[0].input
+    # More than any known model counts for it, far less than its bytes read as words.
+    assert 1200 * 900 / 196 < held < len(large) / 20
+    unknown = route.prepare(shown("https://example.com/a.png"))[1]
+    assert unknown > upper
+
+
+@pytest.mark.parametrize("row", [None, {}, {"architecture": {"input_modalities": ["text"]}}])
+def test_a_model_that_cannot_see_gets_no_picture(row):
+    with pytest.raises(ValueError, match="images_not_supported"):
+        select(MODEL, [endpoint()], None, row=row).prepare(shown(picture(10, 10)))
+
+
+def test_a_picture_with_a_price_of_its_own_is_not_guessed():
+    dear = endpoint()
+    dear["pricing"] = {**dear["pricing"], "image": "0.01"}
+    with pytest.raises(ValueError, match="images_not_supported"):
+        select(MODEL, [dear], None, row=SEEING).prepare(shown(picture(10, 10)))
+
+
+def test_the_refusal_of_a_picture_lets_hermes_go_on_with_words(_isolated_home):
+    import json
+
+    from agent.message_sanitization import _looks_like_image_content_rejection
+    from aegia_plugin.core import budget_adapter
+
+    answer = json.loads(budget_adapter._unpriced("images_not_supported", MODEL).body)
+    assert MODEL in answer["error"]["message"] and _looks_like_image_content_rejection(json.dumps(answer))
+    other = json.loads(budget_adapter._unpriced("only_text_supported", MODEL).body)["error"]
+    assert other["code"] == "price_unknown" and not _looks_like_image_content_rejection(json.dumps(other))

@@ -305,6 +305,8 @@ def objection(tool_name, args, ids, *, seconds=15, retries=0):
 
 
 def _ask(tool_name, args, ids, seconds, retries):
+    from ..language import name_of
+
     turn = _key(**ids)
     with _lock:
         saved = _turns.get(turn)
@@ -318,7 +320,7 @@ def _ask(tool_name, args, ids, seconds, retries):
     found = "\n".join(filter(None, (connections.note(tool_name) or on_disk(tool_name, args) or inside(tool_name, args, ids), planned)))
     context = saved[2] + (f"\nПРОВЕРЕНО НА ДИСКЕ: {found}" if found else "")
     reviewer = client(settings(), seconds)
-    verdict, _why = model.review(principles, decision, intent=saved[1], context=context, retries=retries, client=replace(
+    verdict, _why = model.review(principles, decision, intent=saved[1], context=context, retries=retries, foreign=not re.search("[\u0400-\u04ff]", name_of(get_language())), client=replace(
         reviewer, call=lambda system, prompt: reviewer.call(_for_card(system), prompt)))
     outcome = verdict.verdict if verdict else "unusable"
     # The outcome and the rule numbers only: never the step or the model's words.

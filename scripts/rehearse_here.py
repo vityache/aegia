@@ -121,6 +121,18 @@ def out_of_place():
     assert not [path for path in left if path.exists()], left
 
 
+def windows(home):
+    """What the program for windows can do here. Only told, not demanded: a Mac wants its owner's permission first."""
+    look = ("from aegia_plugin.core import desktop, window_work; desktop.find_driver()\n"
+            "with window_work.desk() as driver:\n"
+            "    rows = driver.list_windows(); print([(row.get('app_name'), row.get('title')) for row in rows][:12])\n"
+            "    for row in rows[:6]: print(row.get('app_name'), len(window_work.look(driver, row).text()), 'letters read')")
+    try:
+        return rehearsal.in_home(home, "\n" + look)
+    except (subprocess.CalledProcessError, subprocess.TimeoutExpired) as exc:
+        return f"{type(exc).__name__} {str(exc.stdout or '')[-600:]} {str(exc.stderr or '')[-1500:]}"
+
+
 def main():
     if os.environ.get("GITHUB_ACTIONS") != "true":
         raise SystemExit("This one is only for a computer that is thrown away afterwards.")
@@ -154,6 +166,7 @@ def main():
         print("Came back after both programs were killed, stopped cleanly", flush=True)
         rehearsal.no_errors(home)
         print("No errors in her log", flush=True)
+        print("Windows she sees:", windows(home), flush=True)
         rehearsal.site(folder, given.with_name("aegia.tar.gz"))
         before = set(re.findall(LINK, opened()))
 

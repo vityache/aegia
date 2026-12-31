@@ -83,7 +83,7 @@ def reserve_profile_attempt(ledger, config, attempt_id, upper, *, role,
 
 def _denial(ledger, error):
     messages = {
-        "price_unknown": "Безопасная верхняя граница цены неизвестна.",
+        "price_unknown": "Не могу заранее посчитать, сколько будет стоить этот запрос, поэтому он не отправлен. Деньги не потрачены. Начните беседу заново командой /new или выберите другую модель командой /model.",
         "calendar_day_limit": "Остатка дневного бюджета недостаточно.",
         "calendar_month_limit": "Остатка месячного бюджета недостаточно.",
         "calendar_remaining_unknown": "В бюджете есть неопределённые списания.",

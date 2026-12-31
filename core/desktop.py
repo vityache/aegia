@@ -1,5 +1,6 @@
 """The owner's desktop, the same three things on every system: open a page, say that something came, keep an icon among the programs."""
 
+import json
 import os
 from pathlib import Path
 import shutil
@@ -19,6 +20,44 @@ $t.Item(0).AppendChild($x.CreateTextNode($env:AEGIA_NOTICE_TITLE)) > $null
 $t.Item(1).AppendChild($x.CreateTextNode($env:AEGIA_NOTICE_TEXT)) > $null
 [Windows.UI.Notifications.ToastNotificationManager]::CreateToastNotifier('Aegia').Show([Windows.UI.Notifications.ToastNotification]::new($x))
 """
+
+
+DRIVER = "HERMES_CUA_DRIVER_CMD"
+SCREEN = ("DISPLAY", "WAYLAND_DISPLAY", "XAUTHORITY", "XDG_SESSION_TYPE", "XDG_CURRENT_DESKTOP", "DBUS_SESSION_BUS_ADDRESS")
+
+
+def find_driver():
+    """The program that reads windows came with this version of Aegia. One the owner has chosen by hand stays."""
+    if os.environ.get(DRIVER):
+        return
+    root = Path(sys.prefix).resolve().parent
+    try:
+        inside = json.loads((root / "built.json").read_text(encoding="utf-8")).get("driver")
+    except (OSError, ValueError, AttributeError):
+        return
+    if inside and (program := root.parent / inside).is_file():
+        os.environ[DRIVER] = str(program)
+
+
+def find_screen():
+    """A service starts before the owner's screen does; by the time of a request the session knows where it is."""
+    if sys.platform != "linux" or os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY"):
+        return
+    try:
+        said = subprocess.run(["systemctl", "--user", "show-environment"], capture_output=True, text=True, timeout=5, check=True).stdout
+    except (OSError, subprocess.SubprocessError):
+        return
+    known = dict(line.split("=", 1) for line in said.splitlines() if "=" in line)
+    # A value with anything unusual in it is written in quotes there; no address of a screen needs them.
+    os.environ.update({name: known[name] for name in SCREEN if known.get(name) and not known[name].startswith("$'")})
+
+
+def sees_windows():
+    """Whether there is both the program and a screen to look at: a server without one has no windows."""
+    if not os.environ.get(DRIVER):
+        return False
+    find_screen()
+    return sys.platform != "linux" or bool(os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY"))
 
 
 def show(url):

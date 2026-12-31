@@ -231,7 +231,8 @@ def test_a_name_with_a_space_does_not_stop_the_build(monkeypatch, tmp_path):
     (home / "aegia-source/requirements").mkdir(parents=True)
     (home / "aegia-source/pyproject.toml").write_text('[project]\nversion = "0.3.1"\n')
     (home / "aegia-source/requirements/hermes.toml").write_text('commit = "x"\npython = "3.14"\nextras = []\n')
-    (home / "versions/hermes-x").mkdir(parents=True)
+    (home / "versions/hermes-x/pm").mkdir(parents=True)
+    (home / "versions/hermes-x/pm/lock.json").write_text(json.dumps({"packages": {"cua-driver": {"version": "9.1", "artifacts": {}}}}))
     for name, value in {"HOME": home, "VERSIONS": home / "versions", "LINK": home / "venv", "ROOM": 0}.items():
         monkeypatch.setattr(bring, name, value)
     monkeypatch.setenv("AEGIA_SETUP_UV", "uv")
@@ -247,6 +248,88 @@ def test_a_name_with_a_space_does_not_stop_the_build(monkeypatch, tmp_path):
     count = len(said)
     bring.main(home / "aegia-source")
     assert len(said) == count and not (home / "venv").is_symlink()
+
+
+@pytest.mark.parametrize("system, machine, build, inside", [
+    ("linux", "x86_64", "linux-x64", "cua-driver"), ("linux", "aarch64", "linux-arm64", "cua-driver"),
+    ("darwin", "arm64", "darwin-arm64", "CuaDriver.app/Contents/MacOS/cua-driver"), ("win32", "AMD64", "win32-x64", "cua-driver.exe")])
+def test_the_program_for_windows_comes_with_her(monkeypatch, tmp_path, system, machine, build, inside):
+    """The build Hermes has pinned for this computer, checked by its number, found by the new version and by nobody else."""
+    import hashlib
+    import tarfile
+    import zipfile
+
+    versions, packed = tmp_path / "versions", tmp_path / "packed"
+    (versions / "hermes-x/pm").mkdir(parents=True)
+    if system == "win32":
+        with zipfile.ZipFile(packed, "w") as out:
+            out.writestr(inside, "x")
+    else:
+        source = tmp_path / "one-folder" / inside
+        source.parent.mkdir(parents=True)
+        source.write_text("x")
+        with tarfile.open(packed, "w:gz") as out:
+            out.add(tmp_path / "one-folder", "one-folder")
+    pin = {"url": str(packed), "sha256": hashlib.sha256(packed.read_bytes()).hexdigest()}
+    (versions / "hermes-x/pm/lock.json").write_text(json.dumps({"packages": {"cua-driver": {"version": "9.1", "artifacts": {build: pin}}}}))
+    monkeypatch.setattr(bring, "VERSIONS", versions)
+    monkeypatch.setattr(bring.sys, "platform", system)
+    monkeypatch.setattr(bring.platform, "machine", lambda: machine)
+    monkeypatch.setattr(bring.platform, "libc_ver", lambda: ("glibc", "2.39"))
+    said = bring.bring_driver(versions / "hermes-x")
+    assert said == f"cua-driver-9.1/{inside}" and (versions / said).read_text() == "x" and not (versions / "cua-driver.packed").exists()
+    monkeypatch.setattr(bring, "fetch", None)  # what is here is not brought again
+    assert bring.bring_driver(versions / "hermes-x") == said
+    monkeypatch.setattr(bring.platform, "machine", lambda: "riscv64")
+    assert bring.bring_driver(versions / "hermes-x") is None
+
+    (versions / "0.3.1").mkdir()
+    (versions / "0.3.1/built.json").write_text(json.dumps({"hermes": "hermes-x", "driver": said}))
+    monkeypatch.setattr(desktop.sys, "prefix", str(versions / "0.3.1/venv"))
+    monkeypatch.setenv(desktop.DRIVER, "/chosen/by/hand")
+    desktop.find_driver()
+    assert os.environ[desktop.DRIVER] == "/chosen/by/hand"
+    monkeypatch.delenv(desktop.DRIVER)
+    desktop.find_driver()
+    assert os.environ[desktop.DRIVER] == str(versions / said)
+    (versions / "0.3.1/built.json").write_text(json.dumps({"hermes": "hermes-x"}))
+    monkeypatch.delenv(desktop.DRIVER)
+    desktop.find_driver()
+    assert desktop.DRIVER not in os.environ
+
+
+def test_a_lost_program_for_windows_does_not_stop_the_installation(monkeypatch, tmp_path):
+    home = tmp_path / "home"
+    (home / "aegia-source/requirements").mkdir(parents=True)
+    (home / "aegia-source/pyproject.toml").write_text('[project]\nversion = "0.3.1"\n')
+    (home / "aegia-source/requirements/hermes.toml").write_text('commit = "x"\npython = "3.14"\nextras = []\n')
+    (home / "versions/hermes-x").mkdir(parents=True)
+    for name, value in {"HOME": home, "VERSIONS": home / "versions", "LINK": home / "venv", "LOG": home / "setup.log", "ROOM": 0}.items():
+        monkeypatch.setattr(bring, name, value)
+    monkeypatch.setenv("AEGIA_SETUP_UV", "uv")
+    monkeypatch.setattr(bring, "run", lambda *_, **__: None)
+
+    def lost(_hermes):
+        raise bring.Stop("net")
+    monkeypatch.setattr(bring, "bring_driver", lost)
+    root = bring.main(home / "aegia-source")
+    assert json.loads((root / bring.BUILT).read_text()) == {"hermes": "hermes-x", "driver": None}
+    assert "windows" in bring.LOG.read_text()
+
+
+def test_windows_are_promised_only_where_there_is_a_screen(monkeypatch):
+    """A service on Linux starts before the owner's screen and learns of it from the session; a server never has one."""
+    said = []
+    monkeypatch.setattr(desktop.sys, "platform", "linux")
+    monkeypatch.setattr(desktop.subprocess, "run", lambda *_, **__: subprocess.CompletedProcess([], 0, "\n".join(said)))
+    for name in (desktop.DRIVER, *desktop.SCREEN):
+        monkeypatch.setenv(name, "")
+    assert not desktop.sees_windows()
+    monkeypatch.setenv(desktop.DRIVER, "/x/cua-driver")
+    assert not desktop.sees_windows()
+    said += ["DISPLAY=:7", "XAUTHORITY=/run/x", "LANG=es_ES.UTF-8", "XDG_CURRENT_DESKTOP=$'a\\nb'"]
+    assert desktop.sees_windows() and os.environ["DISPLAY"] == ":7" and os.environ["XAUTHORITY"] == "/run/x"
+    assert os.environ["XDG_CURRENT_DESKTOP"] == "" and os.environ.get("LANG") != "es_ES.UTF-8"
 
 
 def test_the_page_speaks_to_the_window(monkeypatch, tmp_path):

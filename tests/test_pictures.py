@@ -113,6 +113,11 @@ def test_only_pixels_leave_and_only_own_drawings_go_silently(_isolated_home, tmp
     (drawn.parent / "link.jpg").symlink_to(private)
     assert pictures.guard("image_generate", {"prompt": "кот"}) is None
     assert pictures.guard("image_generate", {"image_url": str(drawn)}) is None
+    # Looking sends the picture to the model just as redrawing does.
+    for source in (str(drawn), "https://example.com/a.png"):
+        assert pictures.guard("vision_analyze", {"image_url": source, "question": "?"}) is None
+    for source in ("/etc/hostname", "~/Pictures/passport.jpg", "file:///srv/passport.jpg"):
+        assert pictures.guard("vision_analyze", {"image_url": source, "question": "?"})["action"] == "block"
     for source in (str(private), "https://example.invalid/a.png", str(drawn.parent / "link.jpg"), "data:image/png;base64,x"):
         assert pictures.guard("image_generate", {"image_url": source})["action"] == "block"
         assert pictures.guard("image_generate", {"image_url": str(drawn), "reference_image_urls": [source]})

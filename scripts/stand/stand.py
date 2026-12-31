@@ -21,7 +21,7 @@ PORT = int(os.environ.get("AEGIA_STAND_PORT", "8787"))
 OWNER = 4243
 TOKEN = "4242:stand-only-not-a-real-token"
 BUDGET_DENIAL = "Остатка дневного бюджета недостаточно"
-BUDGET_MODEL = "deepseek/deepseek-v4.1-flash-1017"
+BUDGET_MODEL = "deepseek/deepseek-v4.1-flash-1214"
 PRICED_MODEL = "anthropic/claude-sonnet-5.6"
 
 

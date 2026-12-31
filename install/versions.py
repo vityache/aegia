@@ -83,6 +83,12 @@ def _hermes(home, name):
     return json.loads((root(home, name) / bring.BUILT).read_text(encoding="utf-8"))["hermes"]
 
 
+def _driver(home, name):
+    """The folder of the program that reads windows. Versions before 0.1.4 had none."""
+    said = json.loads((root(home, name) / bring.BUILT).read_text(encoding="utf-8")).get("driver")
+    return said.split("/")[0] if said else None
+
+
 def forgets(home):
     """Whether going back leaves behind what happened since: an older Hermes does not read the data of a newer one."""
     name, now = previous(home), current(home)
@@ -214,11 +220,11 @@ def tidy(home):
     """The version that works and the one before it stay, with the copy of the data between them."""
     said, versions = state(home), home / "versions"
     keep = {current(home), said.get("previous"), mine(), said.get("saved")}
-    keep |= {_hermes(home, name) for name in list(keep) if whole(home, name)}
+    keep |= {find(home, name) for name in list(keep) if whole(home, name) for find in (_hermes, _driver)}
     asides = sorted(path.name for path in versions.glob(ASIDE + "*"))
     keep |= set(asides[-1:])
     for path in versions.iterdir():
-        if path.is_dir() and path.name not in keep and (NUMBER.fullmatch(path.name) or path.name.startswith(("hermes-", SAVED, ASIDE))):
+        if path.is_dir() and path.name not in keep and (NUMBER.fullmatch(path.name) or path.name.startswith(("hermes-", bring.DRIVER + "-", SAVED, ASIDE))):
             shutil.rmtree(path, ignore_errors=True)
 
 

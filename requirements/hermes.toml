@@ -1,7 +1,7 @@
 # Hermes intentionally supports editable source installs, not wheels/sdists.
 source = "https://github.com/NousResearch/hermes-agent.git"
-# Release v1.1.1 of 24.12.2026.
-commit = "4f19896848cf7d09d934ec99c12f1c2e6c7de6ec"
+# Release v1.1.2 of 28.12.2026.
+commit = "d8778557d325ba4ad5c7da02ec9717c7e7b72e66"
 python = "3.14"
 # ddgs: web search without a key.
 # stt-whisper: voice messages turned into text on this computer.

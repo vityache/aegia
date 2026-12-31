@@ -82,7 +82,8 @@ def route(row, *, zdr):
     most = (row.get("top_provider") or {}).get("max_completion_tokens")
     return NousRoute(row["id"], "nous", "", row["context_length"], min(OUTPUT, most) if type(most) is int and most > 0 else OUTPUT,
                      (rates["prompt"], rates["completion"]), dear[1], frozenset(params) | {"max_tokens"}, zdr,
-                     (rates["prompt"], rates.get("input_cache_read", rates["prompt"]), rates["completion"]), tuple(steps))
+                     (rates["prompt"], rates.get("input_cache_read", rates["prompt"]), rates["completion"]),
+                     openrouter_route.takes_pictures(row, pricing), tuple(steps))
 
 
 class Catalog:

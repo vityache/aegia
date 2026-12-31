@@ -70,6 +70,8 @@ _SYSTEMCTL_LOOKS = (r"(?:status|show|cat|help|list-(?:units|unit-files|timers|so
                     r"|get-default)(?![\w-])")
 
 
+BY_WORD = "удаление по своей инициативе"  # the one rule that reads a word and not a command
+
 # Ordered by how much the rule costs to be wrong about, worst first: the
 # first match is the one reported, and a decision that both deletes a tree
 # and publishes secrets should be answered about the deletion.
@@ -280,7 +282,7 @@ RULES: tuple[Rule, ...] = (
         ),
     ),
     Rule(
-        name="удаление по своей инициативе",
+        name=BY_WORD,
         pattern=_c(
             r"\bудали\w*\b|\bснеси\b|\bподчист\w*|\bприбер\w*|\bdelete\b|\bpurge\b"
             r"|\bуберём?\s+лишн|\bочист\w*\s+(?:каталог|папк|диск)"

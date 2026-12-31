@@ -321,6 +321,50 @@ def render(lines: tuple[Line, ...]) -> str:
     return "\n".join(out)
 
 
+def _period(period: str, day: date, zone) -> tuple[datetime, datetime]:
+    first = day.replace(day=1) if period == "month" else day
+    following = (first + timedelta(days=31)).replace(day=1) if period == "month" else day + timedelta(days=1)
+    return datetime.combine(first, time(), tzinfo=zone), datetime.combine(following, time(), tzinfo=zone)
+
+
+def _dollars(amount: Decimal) -> str:
+    """Short enough to say aloud, and a small sum never turns into nothing."""
+    if not amount:
+        return "$0"
+    return f"${amount:.2f}" if amount >= Decimal("0.1") else "<$0.0001" if amount < Decimal("0.0001") else f"${amount:.4f}".rstrip("0")
+
+
+def brief(now: datetime | None = None) -> dict:
+    """What the model may tell the owner: sums alone, by the same ledger as the report. Nothing is guessed."""
+    from zoneinfo import ZoneInfo
+
+    from . import limits
+
+    config = limits.settings()
+    zone = ZoneInfo(config.timezone)
+    day = (now or datetime.now(zone)).astimezone(zone).date()
+    result = {"date": day.isoformat(), "timezone": zone.key}
+    for period, ceiling in (("day", config.per_day), ("month", config.per_month)):
+        lines = collect(*_period(period, day, zone))
+        total = costs.total(line.charged + line.estimated for line in lines)
+        requests, unknown = sum(line.calls for line in lines), sum(line.unpriced for line in lines)
+        roles = {}
+        for line in lines:
+            name = NAMES.get(line.task, line.task or ("other background calls" if line.kind == "auxiliary" else "the ordinary model"))
+            roles[name] = roles.get(name, Decimal(0)) + line.charged + line.estimated
+        result[period] = {
+            "spent": "unknown" if unknown == requests and requests else _dollars(total), "requests": requests,
+            **({"requests_without_a_known_price": unknown} if unknown else {}),
+            "for_what": {name: _dollars(sum_) for name, sum_ in sorted(roles.items(), key=lambda row: -row[1]) if sum_},
+            **({"ceiling": f"${ceiling.normalize():f}", "stops_there": config.on_limit == "stop"} if config.enabled and ceiling else {})}
+    return result
+
+
+NAMES = {"aegia_reviewer": "the second reviewer", "approval": "checking commands", "background_review": "learning after a conversation",
+         "curator": "tidying skills", "picture": "pictures", "strong": "the strong model", "title_generation": "names of conversations",
+         "compression": "shortening a long conversation", "vision": "looking at pictures", "voice_chat": "voice chat"}
+
+
 def report(period: str, day: date | None = None, zone=None) -> str:
     from zoneinfo import ZoneInfo
 
@@ -328,13 +372,6 @@ def report(period: str, day: date | None = None, zone=None) -> str:
 
     zone = zone or ZoneInfo(limits.settings().timezone)
     day = day or datetime.now(zone).date()
-    if period == "month":
-        first = day.replace(day=1)
-        following = (first + timedelta(days=31)).replace(day=1)
-        label = f"{day:%Y-%m}"
-    else:
-        first, following = day, day + timedelta(days=1)
-        label = day.isoformat()
-    start = datetime.combine(first, time(), tzinfo=zone)
-    end = datetime.combine(following, time(), tzinfo=zone)
+    label = f"{day:%Y-%m}" if period == "month" else day.isoformat()
+    start, end = _period(period, day, zone)
     return tr("Расходы Эгиды за {label} ({zone})", label=label, zone=zone.key) + "\n" + render(collect(start, end))

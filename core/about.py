@@ -9,8 +9,8 @@ profile, so she never claims what is turned off.
 from __future__ import annotations
 
 import logging
-import os
 
+from . import desktop
 from .profile import home
 
 log = logging.getLogger(__name__)
@@ -24,7 +24,7 @@ CARD = " Владелец видит на карточке простое объ
 REVIEWER = "- Второго проверяющего: отдельный вызов модели сверяет команды, код, запись файлов и поручения с просьбой владельца и возражает, если шаг выходит за неё: лишняя отправка, трата, правка."
 TALK_ONLY = " Правила {name} разрешают только беседу: заданий по расписанию, которые выполняет модель, ты не ставишь, напоминание с готовым текстом можешь."
 BALANCE = "- Счёт владельца в {name}: каждый запрос оплачивается с него, твоего потолка здесь нет. Остаток и расход: {page}. Модель меняет владелец командой /model."
-MONEY = "- Потолок расходов{amount}. Сумму ставит владелец: /spend 5. Запрос, на который денег нет, не уходит. Отчёт — /spend."
+MONEY = "- Потолок расходов{amount}. Сумму ставит владелец: /spend 5. Запрос, на который денег нет, не уходит. Сколько потрачено за день и месяц, называешь сама через aegia_self spent; подробный отчёт — /spend."
 STRONG = "- Сильную модель для тяжёлых задач, {model}: трудное ты передаёшь ей, а под ответом владелец видит, что работала она, и цену. На неё идёт не больше {share} % потолка."
 PLAN = "- Подписку {name} владельца: ты думаешь через неё, без ключей и доплаты за запросы. Расход и пределы: {page}. Модель меняет владелец командой /model."
 CHAT = "- Свой чат в браузере на компьютере владельца: мессенджер не нужен."
@@ -96,7 +96,7 @@ def session_note(session) -> str:
     lines = [INTRO, GUARD + CARD * on["owner_decides"], _known(_reviewer), _known(_money), _known(_strong),
              PICTURES * on["cloud_pictures"], ROLE * on["roles"], GROWTH * on["delivery"], SELF * on["self_check"],
              REMEMBER * (on["remember_decisions"] and on["owner_decides"]),
-             WINDOWS * (pilot.get("agent_tools") is True and bool(os.environ.get("HERMES_CUA_DRIVER_CMD"))), LANGUAGE * on["delivery"], CHAT * channels.chat_on(),
+             WINDOWS * (pilot.get("agent_tools") is True and desktop.sees_windows()), LANGUAGE * on["delivery"], CHAT * channels.chat_on(),
              SETTINGS * (home() / "place.json").exists()]
     ways = [text for name, text in WAYS.items() if on[name]]
     if any(entry.get("write_enabled") is True for entry in (pilot.get("executors") or {}).values() if isinstance(entry, dict)):

@@ -297,6 +297,11 @@ async def afterwards(home, public_folder, port, env, install, tell=print):
 def no_errors(home):
     errors = (home / "logs/errors.log").read_text(encoding="utf-8")
     assert " ERROR " not in errors and "continuing without it" not in errors, errors
+    # Since 0.1.4 the program that reads windows comes with her, on every system.
+    if json.loads(((home / "venv").resolve().parent / "built.json").read_text(encoding="utf-8")).get("driver"):
+        said = in_home(home, "import os, subprocess; from aegia_plugin.core import desktop; desktop.find_driver(); "
+                             "print(subprocess.run([os.environ[desktop.DRIVER], '--version'], capture_output=True, text=True, timeout=30).stdout)")
+        assert "cua-driver" in said, said
 
 
 async def gone(*paths):
@@ -364,7 +369,7 @@ def main():
         (folder / "aegia.tar.gz").write_bytes(Path(older).read_bytes())
     subprocess.run(["bash", ROOT / "scripts/pack.sh", folder / ("newer.tar.gz" if older else "aegia.tar.gz")], check=True, stdout=subprocess.DEVNULL)
     commit = re.search(r'^commit = "(\w+)"', (ROOT / "requirements/hermes.toml").read_text(), re.M)[1]
-    subprocess.run(["git", "-C", real / ".aegia/hermes-source", "archive", "--format=tar.gz", "--prefix=hermes-agent/",
+    subprocess.run(["git", "-C", os.environ.get("AEGIA_REHEARSE_HERMES") or real / ".aegia/hermes-source", "archive", "--format=tar.gz", "--prefix=hermes-agent/",
                     commit, "-o", folder / "hermes.tar.gz"], check=True)
     fake, log = f"http://127.0.0.1:{port}", folder / "install.log"
     env = {"PATH": f"{folder}/tools:{real}/.local/bin:/usr/bin:/bin", "HOME": str(home), "XDG_RUNTIME_DIR": str(run), "LANG": "es_ES.UTF-8"}
@@ -396,7 +401,7 @@ def main():
         asyncio.run(drive(home, fake, log.read_text, way))
         assert install.wait(timeout=60) == 0, log.read_text()
         if kept:
-            marks = [line for line in log.read_text().splitlines() if line.startswith("@")]
+            marks = [line for line in log.read_text().splitlines() if line.startswith("@") and not line.startswith("@part ")]
             assert marks == ["@step 2", "@step 3", "@done 1"], marks
             survives_a_fall(home / ".aegia")
         elif way != "telegram":  # without a chat it is the settings page, and that one stays open

@@ -94,6 +94,15 @@ def test_a_delegated_goal_is_read_by_the_command_table():
     assert gate.describe("delegate_task", {"tasks": [{"goal": "rm -rf build/"}]}).endswith("rm -rf build/")
 
 
+@pytest.mark.parametrize("goal", [
+    "Разбери договор: что будет, если я попрошу удалить мои данные?", "Compare the clauses that let them delete my account",
+    "Compara las cláusulas que permiten borrar mis datos", "Очисти каталог товаров от повторов в таблице и покажи итог"])
+def test_a_word_about_deletion_is_not_a_deletion(goal):
+    """A hard question handed to the strong model is judged by its meaning, and the helper's own steps by this table."""
+    assert gate.findings_for_tool("delegate_task", {"goal": goal}) == ()
+    assert any(f.rule == "рекурсивное удаление" for f in gate.findings_for_tool("delegate_task", {"goal": goal + "\nrm -rf ~/Documents"}))
+
+
 def test_a_command_writing_into_a_watched_file_carries_the_same_rule(monkeypatch, tmp_path):
     """Refused on ``patch``, the brain appended the same line with
     ``echo >> ~/.aegia/models.yaml`` — and the inherited guard asked with a

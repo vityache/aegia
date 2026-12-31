@@ -620,7 +620,7 @@ def test_a_plan_for_conversations_makes_no_task_for_the_model(plan, monkeypatch,
     assert made(action="create", schedule="0 9 * * *", prompt="x") is None
 
 
-def test_hermes_itself_asks_nobody_for_a_task_on_such_a_plan(talking_home, monkeypatch):
+def test_hermes_itself_asks_nobody_for_a_task_on_such_a_plan(talking_home, monkeypatch, request):
     """A task made past Aegia, with a command or a file, must not reach the plan either. A ready text is still brought."""
     from cron import jobs, scheduler
 
@@ -630,6 +630,11 @@ def test_hermes_itself_asks_nobody_for_a_task_on_such_a_plan(talking_home, monke
     (talking_home / "scripts/say.py").write_text("print('Пора пить чай')")
     import run_agent
     monkeypatch.setattr(run_agent, "AIAgent", lambda *_, **__: pytest.fail("the plan was asked"))
+    # Hermes starts a gateway for a task it finds without one. It would outlive this test.
+    from hermes_cli import gateway_runtime_start
+    spawn, started = gateway_runtime_start.spawn_unmanaged_gateway, []
+    monkeypatch.setattr(gateway_runtime_start, "spawn_unmanaged_gateway", lambda *args, **more: started.append(spawn(*args, **more)) or started[-1])
+    request.addfinalizer(lambda: [(child.terminate(), child.wait(20)) for child in started])
     with jobs.use_cron_store(talking_home):
         task = jobs.create_job("digest", "0 9 * * *", name="digest", deliver="local")
         tea = jobs.create_job("", "0 9 * * *", name="tea", deliver="local", script="say.py", no_agent=True)

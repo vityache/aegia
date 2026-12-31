@@ -1,4 +1,8 @@
 # What is new in a version, in plain words for its owner. The settings page shows it before an update.
+0.1.4:
+  ru: "Спросите «сколько я сегодня потратил», и Эгида назовёт сумму. Задачу со словом «удалить» она больше не останавливает из-за одного слова. Программа для работы с окнами ставится вместе с ней. Если цену запроса нельзя узнать заранее, Эгида объясняет это обычными словами. Внутри новый Гермес 1.1.2."
+  en: "Ask what you have spent today, and Aegia names the sum. A task that merely mentions deleting is no longer stopped over one word. The program she uses to work with windows now comes with her. When the price of a request cannot be known beforehand, she explains it in ordinary words. The new Hermes 1.1.2 is inside."
+  es: "Pregunte cuánto ha gastado hoy y Aegia le dirá la suma. Una tarea que solo menciona la palabra borrar ya no se detiene por eso. El programa para trabajar con ventanas se instala con ella. Si no se puede saber antes el precio de una solicitud, lo explica con palabras corrientes. Dentro está el nuevo Hermes 1.1.2."
 0.1.3:
   ru: "Эгида больше не спрашивает разрешения на простое чтение. На карточке шаг объяснён обычными словами, саму команду показывает отдельная кнопка. Закрыты два случая, когда удаление или правка файлов могли пройти мимо правил, поэтому обновиться стоит всем."
   en: "Aegia no longer asks for permission just to read. The card explains the step in ordinary words, and a separate button shows the command itself. Two cases where deleting or editing files could slip past the rules are closed, so everyone should update."

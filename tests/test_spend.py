@@ -286,3 +286,34 @@ def test_auxiliary_task_identity_is_distinct_from_auxiliary_role():
     spend.post_auxiliary_call(**event(aux_task="reviewer", task_id="root-tool-task", turn_id="turn-1"))
     with sqlite3.connect(spend.path()) as db:
         assert db.execute("SELECT task,task_id,turn_id FROM attempts").fetchone() == ("reviewer", "root-tool-task", "turn-1")
+
+
+def test_the_sum_of_a_day_can_be_said_aloud(_isolated_home):
+    (_isolated_home / "limits.yaml").write_text("limits: {timezone: UTC, enabled: true, per_day: 1, on_limit: stop}\n")
+    noon = datetime(2026, 12, 30, 12, tzinfo=timezone.utc)
+    for ident, when, kind, task, amount in (
+            ("a", noon, "api", "", "0.0123"), ("b", noon, "auxiliary", "aegia_reviewer", "0.0007"),
+            ("c", noon - timedelta(days=1), "api", "", "2"), ("d", noon - timedelta(days=40), "api", "", "9")):
+        spend.record(spend.Attempt(ident, when.timestamp(), kind, task=task, charged=Decimal(amount)))
+    said = spend.brief(noon)
+    assert said["day"]["spent"] == "$0.013" and said["day"]["requests"] == 2 and said["month"]["spent"] == "$2.01"
+    assert said["day"]["ceiling"] == "$1" and said["day"]["stops_there"] and "ceiling" not in said["month"]
+    assert said["day"]["for_what"] == {"the ordinary model": "$0.0123", "the second reviewer": "$0.0007"}
+    assert "requests_without_a_known_price" not in said["day"]
+    spend.record(spend.Attempt("e", noon.timestamp(), "api"))
+    assert spend.brief(noon)["day"]["requests_without_a_known_price"] == 1
+    # A day without one known price is not a free day.
+    later = noon + timedelta(days=1)
+    spend.record(spend.Attempt("f", later.timestamp(), "api"))
+    assert spend.brief(later)["day"]["spent"] == "unknown"
+
+
+def test_the_model_names_the_sum_only_where_it_is_known(_isolated_home, monkeypatch):
+    from aegia_plugin.core import plans, self_tool
+
+    assert self_tool.spent()["status"] == "counted"
+    monkeypatch.setattr(plans, "current", lambda: plans.PLANS["chatgpt"])
+    assert plans.PLANS["chatgpt"].page in self_tool.spent()["message"]
+    monkeypatch.setattr(plans, "current", lambda: None)
+    monkeypatch.setattr(plans, "own_balance", lambda: plans.PLANS["deepseek"])
+    assert self_tool.spent()["status"] == "elsewhere"

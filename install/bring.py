@@ -14,6 +14,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import platform
 import shutil
 import subprocess
 import sys
@@ -22,6 +23,7 @@ import time
 import tomllib
 import urllib.error
 import urllib.request
+import zipfile
 
 HOME = Path.home() / ".aegia"
 VERSIONS, LINK = HOME / "versions", HOME / "venv"
@@ -102,10 +104,14 @@ def unpack(archive, folder):
     """A folder with the archive's contents, complete or not there at all."""
     fresh = folder.with_name(folder.name + ".new")
     shutil.rmtree(fresh, ignore_errors=True)
-    with tarfile.open(archive) as packed:
-        packed.extractall(fresh, filter="data")
+    if zipfile.is_zipfile(archive):
+        with zipfile.ZipFile(archive) as packed:
+            packed.extractall(fresh)
+    else:
+        with tarfile.open(archive) as packed:
+            packed.extractall(fresh, filter="data")
     inner = list(fresh.iterdir())
-    os.replace(inner[0] if len(inner) == 1 else fresh, folder)
+    os.replace(inner[0] if len(inner) == 1 and inner[0].is_dir() else fresh, folder)
     shutil.rmtree(fresh, ignore_errors=True)
     archive.unlink()
 
@@ -152,6 +158,28 @@ def bring_bash(hermes):
     packed.unlink()
 
 
+DRIVER = "cua-driver"
+
+
+def bring_driver(hermes):
+    """The program that reads windows, in the build Hermes itself has pinned. Returns its place among the versions, or nothing where there is none."""
+    pin = json.loads((hermes / "pm/lock.json").read_text(encoding="utf-8"))["packages"][DRIVER]
+    machine = {"x86_64": "x64", "amd64": "x64", "aarch64": "arm64", "arm64": "arm64"}.get(platform.machine().lower())
+    build = pin["artifacts"].get(f"{sys.platform}-{machine}")
+    if build is None or sys.platform == "linux" and platform.libc_ver()[0] != "glibc":
+        return None
+    folder = VERSIONS / f"{DRIVER}-{pin['version']}"
+    # On a Mac the permissions belong to the signed program and not to a bare file beside it.
+    inside = {"win32": "cua-driver.exe", "darwin": "CuaDriver.app/Contents/MacOS/cua-driver"}.get(sys.platform, "cua-driver")
+    if not folder.exists():
+        packed = VERSIONS / f"{DRIVER}.packed"
+        fetch(build["url"], packed, build["sha256"])
+        unpack(packed, folder)
+    if not (folder / inside).is_file():
+        raise Stop("build")
+    return f"{folder.name}/{inside}"
+
+
 def python(root):
     return root / "venv" / ("Scripts/python.exe" if WINDOWS else "bin/python")
 
@@ -180,6 +208,11 @@ def build(source):
         unpack(archive, hermes)
     if WINDOWS:
         bring_bash(hermes)
+    try:
+        driver = bring_driver(hermes)
+    except Stop:  # she works without it and does not promise it; the next version tries again
+        _note("the program that reads windows was not brought")
+        driver = None
     say("step", "3")
     if not python(root).exists():
         run(uv, "venv", "--quiet", "--python", pins["python"], root / "venv")
@@ -187,7 +220,7 @@ def build(source):
         "--python", python(root), folder=hermes, UV_PROJECT_ENVIRONMENT=str(root / "venv"))
     # From inside the folder: uv takes a path with a space, as in "John Smith", for two files here.
     run(uv, "pip", "install", "--quiet", "--python", python(root), "--overrides", "requirements/hermes-overrides.txt", ".", folder=here)
-    (root / BUILT).write_text(json.dumps({"hermes": hermes.name}), encoding="utf-8")
+    (root / BUILT).write_text(json.dumps({"hermes": hermes.name, "driver": driver}), encoding="utf-8")
     return root
 
 

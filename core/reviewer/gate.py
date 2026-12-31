@@ -318,7 +318,10 @@ def findings_for_tool(name: str, args: Mapping[str, Any]) -> tuple[hard.Finding,
         # A delegated task is a decision in words; the command table reads it.
         decisions, context = _task_texts(args)
         text = "\n".join(decisions)
-        return hard.check(text, context="\n".join(context)) if text else ()
+        found = hard.check(text, context="\n".join(context)) if text else ()
+        # A word is not a deed: "which clause lets them delete my data" removes nothing. The second reviewer judges the
+        # meaning, in any language, and the helper's own commands pass this same table when it runs them.
+        return tuple(finding for finding in found if finding.rule != hard.BY_WORD)
 
     if name not in FILE_TOOLS:
         return ()

@@ -183,3 +183,21 @@ def test_a_session_left_on_an_older_claude_is_still_reviewed_above_it():
 
 def test_unknown_executor_falls_through_rather_than_guessing():
     assert model.reviewer_for("some-new-model") == ""
+
+
+def test_a_refusal_in_the_wrong_language_is_asked_once_more(principles):
+    import json
+
+    russian = json.dumps({"language": "español", "verdict": "reject", "reason": "Папка будет стёрта навсегда.", "principles": ["П2"]})
+    spanish = json.dumps({"verdict": "reject", "reason": "La carpeta se borrará para siempre.", "principles": ["П2"]})
+
+    def ask(replies, intent, retries=1):
+        left = iter(replies)
+        verdict, _why = model.review(principles, "x", intent=intent, retries=retries, client=model.ReviewerClient(lambda *_: next(left), "m"))
+        return verdict.reason, len(list(left))
+
+    said = "Borra la carpeta de borradores"
+    assert ask([russian, spanish], said) == ("La carpeta se borrará para siempre.", 0)
+    assert ask([russian, spanish], "Удали папку с черновиками")[1] == 1
+    # Better words never come: the refusal stands all the same.
+    assert ask([russian, russian], said)[0] == ask([russian, "?"], said)[0] == ask([russian], said, 0)[0] == "Папка будет стёрта навсегда."

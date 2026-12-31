@@ -72,6 +72,17 @@ def _refusal(exc, service):
     return tr("У модели {model} сейчас нет тарифа с понятной ценой. Запрос не отправлен.", model=model)
 
 
+def _unpriced(reason, model):
+    """Why a request was held back before it cost anything."""
+    if reason == "images_not_supported":
+        # Hermes knows this English phrase: it goes on with the words alone and the conversation is not stuck.
+        return web.json_response({"error": {
+            "message": tr("Модель {model} не видит картинок. Запрос не отправлен.", model=str(model)[:120]),
+            "code": reason, "metadata": {"raw": "This model does not support image input"}}}, status=400)
+    return _error(400, "price_unknown", tr("Не могу заранее посчитать, сколько будет стоить этот запрос, поэтому он не отправлен. Деньги не потрачены. "
+                                           "Начните беседу заново командой /new или выберите другую модель командой /model."))
+
+
 def _invoice(usage, provider, expected_provider):
     if not isinstance(usage, dict) or usage.get("is_byok") is True:
         return None
@@ -167,7 +178,7 @@ def build_app(endpoint, credential, current_route, *, upstream_key=None, contrac
         except ValueError:
             body = None
         if not isinstance(body, dict):
-            return _error(400, "price_unknown", tr("Безопасная верхняя граница цены неизвестна."))
+            return _unpriced("", "")
         picture = current_picture_route is not None and body.get("model") == picture_route.MODEL
         try:
             priced = strong_route if strong_route and request.match_info.get("task") == strong.ROLE else current_route
@@ -181,9 +192,10 @@ def build_app(endpoint, credential, current_route, *, upstream_key=None, contrac
             return _error(400, "catalog_unverified", tr("Подходящий тариф {service} не подтверждён. Запрос не отправлен.", service=service))
         attempt_contract = picture_route.CONTRACT if picture else contract
         try:
-            outbound, upper = route.prepare(body)
-        except ValueError:
-            return _error(400, "price_unknown", tr("Безопасная верхняя граница цены неизвестна."))
+            # A large picture takes a moment to measure; other answers go on meanwhile.
+            outbound, upper = await asyncio.to_thread(route.prepare, body)
+        except ValueError as exc:
+            return _unpriced(str(exc), body.get("model"))
         if not receipts_ready:
             return _error(400, "budget_unavailable", "Журнал бюджета недоступен. Запрос не отправлен. Подробности в /spend.")
         headers = dict(client_headers)

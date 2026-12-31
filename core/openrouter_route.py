@@ -1,7 +1,9 @@
 """Price any OpenRouter text model from the live catalog and bound each request before it leaves."""
 
+import base64
 from dataclasses import dataclass, replace
 from decimal import ROUND_UP, Decimal
+from io import BytesIO
 import json
 import re
 
@@ -20,6 +22,9 @@ OUTPUT = 8192
 # A token never covers less than a byte. The margin is for what a provider adds around tools.
 PROVIDER_TOKENS = 2048
 MILLION = 1_000_000
+# No model known here cuts a picture finer than one token for 14 by 14 points; doubled for thumbnails and tiles.
+PATCH, PICTURE_EXTRA, PICTURE_MOST = 14, 4096, 65_536
+COSTLY_EYES = ("openai/gpt-4o-mini",)  # counts a picture many times over
 CENT = Decimal("0.000001")
 FREE = frozenset({"request"})
 # Listed by endpoints, yet impossible in a text request with client functions only.
@@ -64,6 +69,8 @@ class Route:
     # Published prompt, cached prompt and answer prices, for telling the owner what to expect.
     rates: tuple[Decimal, ...] = ()
 
+    sees: bool = False  # takes pictures, at the price of ordinary input
+
     receipts = True  # an interrupted answer can be priced later
     seller = ("openrouter", "https://openrouter.ai/api/v1")
 
@@ -83,8 +90,13 @@ class Route:
             outbound["messages"] = _with_marks(outbound)
         marks = _marks(outbound)
         self._address(outbound)
-        sent = json.dumps({key: outbound.get(key) for key in ("messages", "tools", "response_format")}, ensure_ascii=False)
-        tokens = len(sent.encode("utf-8", "surrogatepass")) + PROVIDER_TOKENS
+        pictures = _pictures(outbound["messages"])
+        if pictures and not self.sees:
+            raise ValueError("images_not_supported")
+        sent = json.dumps({**{key: outbound.get(key) for key in ("tools", "response_format")},
+                           "messages": _without_pictures(outbound["messages"])}, ensure_ascii=False)
+        tokens = (len(sent.encode("utf-8", "surrogatepass")) + PROVIDER_TOKENS
+                  + sum(PICTURE_MOST if self.model.startswith(COSTLY_EYES) else picture_tokens(url) for url in pictures))
         return outbound, self.bound(tokens, output, hour=any(mark.get("ttl") == "1h" for mark in marks))
 
     def _address(self, outbound):
@@ -100,11 +112,52 @@ def _marked(item, keys):
     return isinstance(item, dict) and set(item) - {"cache_control"} == keys and item.get("cache_control", MARKERS[0]) in MARKERS
 
 
-def _text_content(content):
+def _is_picture(part):
+    inside = part.get("image_url") if isinstance(part, dict) and part.get("type") == "image_url" else None
+    return (isinstance(inside, dict) and set(inside) <= {"url", "detail"} and isinstance(inside.get("url"), str)
+            and _marked(part, {"type", "image_url"}))
+
+
+def _known_content(content):
     return (content is None or isinstance(content, str)
             or isinstance(content, list) and all(
                 _marked(part, {"type", "text"}) and part["type"] == "text" and isinstance(part["text"], str)
-                for part in content))
+                or _is_picture(part) for part in content))
+
+
+def _pictures(messages):
+    return [part["image_url"]["url"] for msg in messages if isinstance(msg.get("content"), list)
+            for part in msg["content"] if _is_picture(part)]
+
+
+def _without_pictures(messages):
+    """The bytes of a picture are not words: it is counted by its size."""
+    return [{**msg, "content": [{"type": "image_url"} if _is_picture(part) else part for part in msg["content"]]}
+            if isinstance(msg.get("content"), list) else msg for msg in messages]
+
+
+def picture_tokens(url):
+    """The most a model may count for one picture. One whose size cannot be read costs as the largest."""
+    from PIL import Image
+
+    try:
+        head, data = url.split(",", 1)
+        if not head.startswith("data:image/") or not head.endswith(";base64"):
+            return PICTURE_MOST
+        with Image.open(BytesIO(base64.b64decode(data, validate=True))) as picture:
+            width, height = picture.size
+    except (OSError, ValueError, SyntaxError, Image.DecompressionBombError):
+        return PICTURE_MOST
+    return min(PICTURE_MOST, PICTURE_EXTRA + 2 * -(-width // PATCH) * -(-height // PATCH))
+
+
+def takes_pictures(row, pricing):
+    """Whether the model sees and a picture costs no more than words of the same length."""
+    try:
+        extra = Decimal(str((pricing or {}).get("image") or 0))
+        return "image" in ((row.get("architecture") or {}).get("input_modalities") or ()) and 0 <= extra <= Decimal(str(pricing["prompt"]))
+    except (ArithmeticError, KeyError, TypeError, AttributeError):
+        return False
 
 
 def _tool_list(tools):
@@ -147,7 +200,7 @@ def _shape(body, model):
     messages = body.get("messages")
     if not isinstance(messages, list) or not messages or not all(
             isinstance(msg, dict) and msg.get("role") in ("system", "developer", "user", "assistant", "tool")
-            and _text_content(msg.get("content")) for msg in messages):
+            and _known_content(msg.get("content")) for msg in messages):
         raise ValueError("only_text_supported")
     if "tools" in body and not _tool_list(body["tools"]):
         raise ValueError("only_client_functions_supported")
@@ -222,7 +275,7 @@ def _typical(rates):
     return fresh / 5 + cached * 4 / 5 + rates["completion"] / 50
 
 
-def select(model, endpoints, context, *, ceiling=None, zdr=True):
+def select(model, endpoints, context, *, ceiling=None, zdr=True, row=None):
     """The best endpoint for the model on the owner's terms. Its price is pinned in every request."""
     rows = [row for row in endpoints if row.get("model_id") == model]
     # A tag listed twice cannot be pinned to one price.
@@ -256,7 +309,8 @@ def select(model, endpoints, context, *, ceiling=None, zdr=True):
                       for tier in tiers)
         return Route(model, entry["tag"], entry["provider_name"], entry["context_length"],
                      min(OUTPUT, entry["max_completion_tokens"]), price, tiers, frozenset(entry["supported_parameters"]), zdr,
-                     (rates["prompt"], rates.get("input_cache_read", rates["prompt"]), rates["completion"]))
+                     (rates["prompt"], rates.get("input_cache_read", rates["prompt"]), rates["completion"]),
+                     sees=takes_pictures(row or {}, entry["pricing"]))
     raise Refused("no_route", model)
 
 
@@ -295,7 +349,8 @@ class Catalog:
             if model not in self._open:
                 self._open[model] = (await self._fetch(f"/models/{model}/endpoints"))["endpoints"]
             endpoints = [{**row, "model_id": model} for row in self._open[model]]
-        return select(model, endpoints, self.models[model].get("context_length"), ceiling=terms.max_price, zdr=terms.zdr)
+        return select(model, endpoints, self.models[model].get("context_length"), ceiling=terms.max_price, zdr=terms.zdr,
+                      row=self.models[model])
 
     async def listing(self):
         """Rows for Hermes' own model picker: only what would really be answered."""

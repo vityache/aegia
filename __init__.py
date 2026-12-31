@@ -8,7 +8,7 @@ that would close it.
 
 from __future__ import annotations
 
-__version__ = "0.1.3"
+__version__ = "0.1.4"
 
 
 def register(ctx) -> None:
@@ -18,11 +18,12 @@ def register(ctx) -> None:
     from . import cli, commands
     from .core.tool_gate import pre_tool_call
     from .core.router.hooks import pre_llm_call
-    from .core import about, capabilities, decisions, identity, language, remembered, role, role_notes, self_check, spend, spend_prices, strong, timetable
+    from .core import about, capabilities, decisions, desktop, identity, language, remembered, role, role_notes, self_check, spend, spend_prices, strong, timetable
     from .core.spend_notices import SpendNotices
     from .core.reviewer import runtime as reviewer_runtime
     from .core.words import tr
 
+    desktop.find_driver()
     # Hermes synthesizes the entry-point manifest without reading plugin.yaml.
     ctx.register_locale_dir(Path(__file__).with_name("locales"))
     language.offer_all(ctx.register_locale)

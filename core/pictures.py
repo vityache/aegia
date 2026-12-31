@@ -20,6 +20,7 @@ from . import pilot_media as media
 
 log = logging.getLogger(__name__)
 TOOL = "aegia_picture_redraw"
+LOOKING_TOOL = "vision_analyze"
 STOCK_TOOL = "image_generate"
 MAX_SIDE = 1536
 SECONDS = 170
@@ -41,7 +42,14 @@ def generated(reference) -> bool:
 
 
 def guard(tool_name, args):
-    """Keep the stock tool from carrying local files or links out of the profile."""
+    """Keep the stock tools from carrying the owner's pictures out of the computer without a word."""
+    if tool_name == LOOKING_TOOL and isinstance(args, dict):
+        source = str(args.get("image_url") or "").strip()
+        if not source or source.lower().startswith(("https://", "http://")) or generated(source):
+            return None
+        return {"action": "block", "message": (
+            "Файл с картинкой с этого компьютера сам в облако не уходит. Попроси владельца прислать её сообщением; "
+            "текст на ней можно прочитать программой здесь же, на компьютере.")}
     if tool_name != STOCK_TOOL or not isinstance(args, dict):
         return None
     extra = args.get("reference_image_urls") or []

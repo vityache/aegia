@@ -17,7 +17,7 @@ import subprocess
 import sys
 import time
 
-from . import codex_link, owner_button, pilot_observation as observation
+from . import codex_link, desktop, owner_button, pilot_observation as observation
 from .words import tr
 
 log = logging.getLogger(__name__)
@@ -163,6 +163,7 @@ def desk():
         raise observation.Unavailable("desktop")
     from tools.computer_use.cua_backend import CuaDriverBackend
 
+    desktop.find_screen()
     driver = CuaDriverBackend()
     try:
         driver.start()
@@ -440,6 +441,9 @@ class WindowTool:
             # Never the message: it can quote the window.
             log.warning("Window tool failed type=%s", type(exc).__name__)
             result = self.tools.result("unavailable", "desktop_unavailable")
+            if sys.platform == "darwin":
+                result["hint"] = ("На Mac программе CuaDriver нужно разрешение владельца: Системные настройки, Конфиденциальность и безопасность, "
+                                  "Универсальный доступ, а для снимков ещё Запись экрана. Включить его может только он сам.")
         finally:
             log.info("Pilot agent tool=%s status=%s elapsed=%.3fs", TOOL, result["status"], time.monotonic() - started)
         return json.dumps(result, ensure_ascii=False)
